@@ -14,7 +14,7 @@ const STATUS_LABEL = {
   RECEIVED: 'PENDING MATCH',
 };
 
-export default function SignalsView({ payments, summary, loading = false, apiError = null, onRetry, onSelect, onOpenUpload, notify }) {
+export default function SignalsView({ payments, summary, loading = false, apiError = null, onRetry, onSelect, onOpenUpload, onNewInvoice, notify }) {
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('all');
   const [showAll, setShowAll] = useState(false);
@@ -95,6 +95,9 @@ export default function SignalsView({ payments, summary, loading = false, apiErr
           <div className="hero-cta-row">
             <button className="btn primary" onClick={onOpenUpload}>
               <PlusIcon /> Import data
+            </button>
+            <button className="wb-btn" onClick={onNewInvoice}>
+              <PlusIcon /> New invoice
             </button>
             <button className="wb-btn" onClick={exportCsv} disabled={filtered.length === 0}>
               <DownloadIcon /> {isFiltered ? `Export CSV (${filtered.length})` : 'Export CSV'}

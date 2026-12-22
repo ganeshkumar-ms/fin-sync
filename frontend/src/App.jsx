@@ -11,6 +11,7 @@ import RoleSwitcher from './components/RoleSwitcher.jsx';
 import NotificationCenter from './components/NotificationCenter.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import SheetModal from './components/SheetModal.jsx';
+import CreateInvoiceModal from './components/CreateInvoiceModal.jsx';
 import {
   AuditTabIcon,
   ReviewTabIcon,
@@ -53,6 +54,8 @@ export default function App() {
   const [apiError, setApiError] = useState(null);
   const [modalPaymentId, setModalPaymentId] = useState(null);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [createInvOpen, setCreateInvOpen] = useState(false);
+  const [invRefreshKey, setInvRefreshKey] = useState(0);
   const [toast, setToast] = useState(null);
   const [matching, setMatching] = useState(false);
 
@@ -195,6 +198,7 @@ export default function App() {
               }}
               onSelect={(id) => setModalPaymentId(id)}
               onOpenUpload={() => setUploadOpen(true)}
+              onNewInvoice={() => setCreateInvOpen(true)}
               notify={notify}
             />
           )}
@@ -211,9 +215,11 @@ export default function App() {
             <UploadView
               payments={payments}
               roleValue={roleValue}
+              refreshKey={invRefreshKey}
               onChanged={refresh}
               onGoSignals={() => setTab('signals')}
               onSelectPayment={(id) => setModalPaymentId(id)}
+              onNewInvoice={() => setCreateInvOpen(true)}
               notify={notify}
             />
           )}
@@ -266,6 +272,18 @@ export default function App() {
           />
         </SheetModal>
       )}
+
+      <CreateInvoiceModal
+        open={createInvOpen}
+        defaultCurrency={payments[0]?.currency}
+        roleValue={roleValue}
+        onClose={() => setCreateInvOpen(false)}
+        onCreated={() => {
+          setInvRefreshKey((k) => k + 1);
+          refresh();
+        }}
+        notify={notify}
+      />
 
       <ChatWidget
         payments={payments}

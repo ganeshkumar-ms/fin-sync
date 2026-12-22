@@ -1907,6 +1907,9 @@ button { cursor: pointer; }
     gap: 8px;
     margin-top: 12px;
   }
+  .hero-cta-row > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
   .hero-cta-row .btn,
   .hero-cta-row .wb-btn {
     justify-content: center;
