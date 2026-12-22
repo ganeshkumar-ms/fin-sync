@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { apiFetch, fmtMoney } from '../api';
-import { ChevronIcon } from './Icons.jsx';
+import { ChevronIcon, PlusIcon } from './Icons.jsx';
 import SheetModal from './SheetModal.jsx';
 
 const fmtBytes = (b) => {
@@ -145,6 +145,56 @@ export default function UploadView({ compact = false, payments = [], roleValue, 
   const [invoices, setInvoices] = useState([]);
   const [showAllInv, setShowAllInv] = useState(false);
   const [selectedInv, setSelectedInv] = useState(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const todayIso = () => new Date().toISOString().slice(0, 10);
+  const plus30Iso = () => new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+  const defaultCur = () => payments[0]?.currency || invoices[0]?.currency || 'INR';
+  const [newInv, setNewInv] = useState(() => ({
+    invoice_id: '',
+    customer_id: '',
+    customer_name: '',
+    original_amount: '',
+    currency: 'INR',
+    issue_date: todayIso(),
+    due_date: plus30Iso(),
+    virtual_account: '',
+  }));
+
+  const openCreateModal = () => {
+    setNewInv({
+      invoice_id: '',
+      customer_id: '',
+      customer_name: '',
+      original_amount: '',
+      currency: defaultCur(),
+      issue_date: todayIso(),
+      due_date: plus30Iso(),
+      virtual_account: '',
+    });
+    setCreateOpen(true);
+  };
+
+  const submitNewInvoice = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const created = await apiFetch('/invoices', roleValue, {
+        method: 'POST',
+        body: {
+          ...newInv,
+          original_amount: Number(newInv.original_amount),
+        },
+      });
+      notify(`Invoice ${created.invoice_id} created.`);
+      setCreateOpen(false);
+      await loadInvoices();
+      onChanged();
+    } catch (err) {
+      notify(err.message, true);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const loadInvoices = async () => {
     if (compact) return;
@@ -330,14 +380,19 @@ export default function UploadView({ compact = false, payments = [], roleValue, 
         </div>
       </div>
 
-      {!compact && invoices.length > 0 && (
+      {!compact && (
         <div className="ice-panel" style={{ marginTop: 16 }}>
           <div className="ice-panel-head">
-            <h4>Loaded Receivables Ledger ({invoices.length} invoices)</h4>
-            <span>
-              {invoices.filter((i) => i.outstanding_amount > 0).length} open ·{' '}
-              {invoices.filter((i) => i.status === 'SETTLED').length} settled
-            </span>
+            <div>
+              <h4>Loaded Receivables Ledger ({invoices.length} invoices)</h4>
+              <span>
+                {invoices.filter((i) => i.outstanding_amount > 0).length} open ·{' '}
+                {invoices.filter((i) => i.status === 'SETTLED').length} settled
+              </span>
+            </div>
+            <button type="button" className="btn primary" onClick={openCreateModal}>
+              <PlusIcon /> New invoice
+            </button>
           </div>
           <div className="data-table-wrap desktop-only-table">
             <table className="data-table">
@@ -404,6 +459,99 @@ export default function UploadView({ compact = false, payments = [], roleValue, 
             </div>
           )}
         </div>
+      )}
+
+      {createOpen && (
+        <SheetModal
+          kicker="RECEIVABLES LEDGER"
+          title="Create new invoice"
+          onClose={() => setCreateOpen(false)}
+        >
+          <form className="inv-form" onSubmit={submitNewInvoice}>
+            <div className="inv-form-grid">
+              <label>
+                <span>INVOICE ID *</span>
+                <input
+                  required
+                  value={newInv.invoice_id}
+                  onChange={(e) => setNewInv({ ...newInv, invoice_id: e.target.value })}
+                  placeholder="e.g. INV-2050"
+                />
+              </label>
+              <label>
+                <span>CUSTOMER ID *</span>
+                <input
+                  required
+                  value={newInv.customer_id}
+                  onChange={(e) => setNewInv({ ...newInv, customer_id: e.target.value })}
+                  placeholder="e.g. CUS-RAJ"
+                />
+              </label>
+              <label className="inv-span-2">
+                <span>CUSTOMER NAME *</span>
+                <input
+                  required
+                  value={newInv.customer_name}
+                  onChange={(e) => setNewInv({ ...newInv, customer_name: e.target.value })}
+                  placeholder="e.g. Raj Traders"
+                />
+              </label>
+              <label>
+                <span>AMOUNT *</span>
+                <input
+                  required
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  value={newInv.original_amount}
+                  onChange={(e) => setNewInv({ ...newInv, original_amount: e.target.value })}
+                  placeholder="25000"
+                />
+              </label>
+              <label>
+                <span>CURRENCY (ISO) *</span>
+                <input
+                  required
+                  maxLength={3}
+                  value={newInv.currency}
+                  onChange={(e) => setNewInv({ ...newInv, currency: e.target.value.toUpperCase() })}
+                  placeholder="INR"
+                />
+              </label>
+              <label>
+                <span>ISSUE DATE *</span>
+                <input
+                  required
+                  type="date"
+                  value={newInv.issue_date}
+                  onChange={(e) => setNewInv({ ...newInv, issue_date: e.target.value })}
+                />
+              </label>
+              <label>
+                <span>DUE DATE *</span>
+                <input
+                  required
+                  type="date"
+                  value={newInv.due_date}
+                  onChange={(e) => setNewInv({ ...newInv, due_date: e.target.value })}
+                />
+              </label>
+              <label className="inv-span-2">
+                <span>VIRTUAL ACCOUNT (OPTIONAL)</span>
+                <input
+                  value={newInv.virtual_account}
+                  onChange={(e) => setNewInv({ ...newInv, virtual_account: e.target.value })}
+                  placeholder="e.g. VA-RAJ-001"
+                />
+              </label>
+            </div>
+            <div className="btn-row" style={{ marginTop: 14 }}>
+              <button type="submit" className="btn primary" disabled={busy} style={{ width: '100%', justifyContent: 'center' }}>
+                {busy ? 'Creating…' : 'Create invoice'}
+              </button>
+            </div>
+          </form>
+        </SheetModal>
       )}
 
       {selectedInv && (

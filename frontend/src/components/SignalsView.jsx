@@ -46,26 +46,37 @@ export default function SignalsView({ payments, summary, onSelect, onOpenUpload,
   const visible = showAll ? filtered : filtered.slice(0, 6);
   const remaining = filtered.length - visible.length;
 
+  const isFiltered = Boolean(q.trim()) || status !== 'all';
+
   const exportCsv = () => {
+    const safeCell = (v) => {
+      const s = String(v ?? '');
+      const clean = /^[=@]/.test(s) ? `'${s}` : s;
+      return `"${clean.replace(/"/g, '""')}"`;
+    };
     const rows = [
-      ['payment_id', 'payer', 'amount', 'currency', 'proposed_invoices', 'score', 'status'],
+      ['payment_id', 'bank_txn_id', 'payer', 'amount', 'currency', 'payment_date', 'proposed_invoices', 'score', 'flags', 'status'],
       ...filtered.map((p) => [
         p.payment_id,
+        p.bank_txn_id || '',
         p.payer_name,
         p.amount,
         p.currency,
+        p.payment_date || '',
         (p.top_invoices || []).join('|'),
         p.top_score ?? '',
+        (p.flags || []).join('|'),
         p.status,
       ]),
     ];
-    const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const csv = rows.map((r) => r.map(safeCell).join(',')).join('\n');
+    const slug = status !== 'all' ? status.toLowerCase() : q.trim() ? 'filtered' : 'reconciliation';
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-    a.download = 'finsync-reconciliation.csv';
+    a.download = `finsync-${slug}.csv`;
     a.click();
     URL.revokeObjectURL(a.href);
-    notify(`Exported ${filtered.length} payment signals.`);
+    notify(`Exported ${filtered.length} ${isFiltered ? 'filtered ' : ''}payment signal(s).`);
   };
 
   return (
@@ -85,8 +96,8 @@ export default function SignalsView({ payments, summary, onSelect, onOpenUpload,
             <button className="btn primary" onClick={onOpenUpload}>
               <PlusIcon /> Import data
             </button>
-            <button className="wb-btn" onClick={exportCsv}>
-              <DownloadIcon /> Export CSV
+            <button className="wb-btn" onClick={exportCsv} disabled={filtered.length === 0}>
+              <DownloadIcon /> {isFiltered ? `Export CSV (${filtered.length})` : 'Export CSV'}
             </button>
           </div>
         </div>

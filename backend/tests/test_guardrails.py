@@ -378,3 +378,20 @@ def test_api_end_to_end_guardrails_rbac_and_uploads(tmp_path, monkeypatch):
         assert "awaiting_by_currency" in summary
         assert "inr_awaiting_review" not in summary
         assert "usd_awaiting_review" not in summary
+
+        # Manual invoice creation inside the app + duplicate & hack protection
+        inv_payload = {
+            "invoice_id": "INV-9001",
+            "customer_id": "CUS-NEW",
+            "customer_name": "Apex Ventures",
+            "original_amount": 15000.0,
+            "currency": "EUR",
+            "issue_date": "2026-12-01",
+            "due_date": "2026-12-31",
+        }
+        created = c.post("/api/invoices", json=inv_payload, headers={"X-User": "user1", "X-Role": "reviewer"})
+        assert created.status_code == 200
+        assert created.json()["invoice_id"] == "INV-9001"
+        assert c.post("/api/invoices", json=inv_payload).status_code == 409
+        bad_inv = dict(inv_payload, invoice_id="INV-9002", customer_name="<script>alert(1)</script>")
+        assert c.post("/api/invoices", json=bad_inv).status_code == 400

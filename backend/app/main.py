@@ -146,6 +146,69 @@ def list_invoices(conn=Depends(get_conn)):
     return db.rows(conn.execute("SELECT i.*, c.name customer_name FROM invoices i JOIN customers c USING(customer_id) ORDER BY invoice_id"))
 
 
+class CreateInvoiceReq(BaseModel):
+    invoice_id: str
+    customer_id: str
+    customer_name: str
+    original_amount: float
+    currency: str
+    issue_date: str
+    due_date: str
+    virtual_account: str = ""
+
+
+@app.post("/api/invoices")
+def create_invoice(req: CreateInvoiceReq, a=Depends(Actor), conn=Depends(get_conn)):
+    inv_id = guardrails.sanitize_text(req.invoice_id, 64)
+    cust_id = guardrails.sanitize_text(req.customer_id, 64)
+    cust_name = guardrails.sanitize_text(req.customer_name, 160)
+    cur = guardrails.sanitize_text(req.currency, 8).upper()
+    issue_dt = guardrails.sanitize_text(req.issue_date, 32)
+    due_dt = guardrails.sanitize_text(req.due_date, 32)
+    va = guardrails.sanitize_text(req.virtual_account, 64) or None
+
+    if not inv_id or not cust_id or not cust_name or not cur or len(cur) != 3:
+        raise HTTPException(422, "Invoice ID, Customer ID, Customer Name, and 3-letter Currency are required.")
+    if req.original_amount <= 0:
+        raise HTTPException(422, "Invoice amount must be greater than zero.")
+    for field_val in (inv_id, cust_id, cust_name, cur, issue_dt, due_dt):
+        if guardrails.detect_security_hacks(field_val):
+            raise HTTPException(400, "Suspicious payload blocked by Python Guardrails.")
+    if conn.execute("SELECT 1 FROM invoices WHERE invoice_id=?", (inv_id,)).fetchone():
+        raise HTTPException(409, f"Invoice {inv_id} already exists.")
+
+    conn.execute(
+        "INSERT OR IGNORE INTO customers(customer_id,name,aliases,virtual_account) VALUES(?,?,'[]',?)",
+        (cust_id, cust_name, va),
+    )
+    conn.execute(
+        "INSERT INTO invoices VALUES(?,?,?,?,?,?,?,'OPEN')",
+        (inv_id, cust_id, float(req.original_amount), float(req.original_amount), cur, issue_dt, due_dt),
+    )
+    db.audit(
+        conn,
+        inv_id,
+        "invoice",
+        "INVOICE_CREATED",
+        a.user,
+        None,
+        "OPEN",
+        {"customer_id": cust_id, "customer_name": cust_name, "amount": float(req.original_amount), "currency": cur},
+    )
+    conn.commit()
+    return {
+        "invoice_id": inv_id,
+        "customer_id": cust_id,
+        "customer_name": cust_name,
+        "original_amount": float(req.original_amount),
+        "outstanding_amount": float(req.original_amount),
+        "currency": cur,
+        "issue_date": issue_dt,
+        "due_date": due_dt,
+        "status": "OPEN",
+    }
+
+
 class MatchReq(BaseModel):
     payment_ids: list[str] | None = None
     mode: str = "hybrid"
