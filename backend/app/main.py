@@ -313,8 +313,45 @@ def upload_payments(file: UploadFile = File(...), a=Depends(Actor), conn=Depends
     return {"imported": len(r)}
 
 
+def _auto_match_payment(conn, text: str) -> str | None:
+    """Auto-detects the best matching payment for an unstructured remittance document using pure logic."""
+    payments = db.rows(conn.execute("SELECT * FROM payments ORDER BY seq"))
+    if not payments:
+        return None
+    low = (text or "").lower()
+    ext = ai.extract_remittance(text)
+    ext_amt = ext.get("mentioned_amount")
+    ext_cur = (ext.get("currency") or "").upper()
+    from .normalize import name_similarity
+
+    best_pid, best_score = None, 0
+    for p in payments:
+        score = 0
+        if p["payment_id"] and p["payment_id"].lower() in low:
+            score += 100
+        if p["bank_txn_id"] and p["bank_txn_id"].lower() in low:
+            score += 100
+        if ext_amt is not None and abs(float(p["amount"]) - float(ext_amt)) <= 0.01:
+            score += 50
+        if ext_cur and (p["currency"] or "").upper() == ext_cur:
+            score += 10
+        if p["payer_name"]:
+            # Check substring or token overlap with payer name
+            pname = p["payer_name"].lower()
+            if pname in low:
+                score += 40
+            else:
+                sim = max((name_similarity(pname, line) for line in low.splitlines() if line.strip()), default=0.0)
+                score += int(sim * 35)
+        if p["status"] not in ("POSTED", "DUPLICATE"):
+            score += 5
+        if score > best_score:
+            best_score, best_pid = score, p["payment_id"]
+    return best_pid if best_score >= 30 else None
+
+
 @app.post("/api/remittance/upload")
-def upload_remittance(payment_id: str = Form(...), file: UploadFile = File(...), a=Depends(Actor), conn=Depends(get_conn)):
+def upload_remittance(payment_id: str = Form(""), file: UploadFile = File(...), a=Depends(Actor), conn=Depends(get_conn)):
     raw = file.file.read()
     v = guardrails.validate_upload(file.filename, len(raw), {".txt", ".pdf"}, raw_bytes=raw, content_kind="remittance")
     if not v["allowed"]:
@@ -327,12 +364,33 @@ def upload_remittance(payment_id: str = Form(...), file: UploadFile = File(...),
             raise HTTPException(422, "PDF parsing needs PyMuPDF (pip install pymupdf); upload .txt instead")
     else:
         text = raw.decode("utf-8-sig", "replace")
-    if not conn.execute("SELECT 1 FROM payments WHERE payment_id=?", (payment_id,)).fetchone():
+
+    target_pid = (payment_id or "").strip()
+    auto_matched = False
+    if not target_pid:
+        target_pid = _auto_match_payment(conn, text)
+        auto_matched = True
+        if not target_pid:
+            raise HTTPException(
+                422,
+                "Could not auto-match this remittance to a loaded payment. Include payer name, amount, or transaction ID in the document.",
+            )
+    elif not conn.execute("SELECT 1 FROM payments WHERE payment_id=?", (target_pid,)).fetchone():
         raise HTTPException(404, "Payment not found")
-    conn.execute("UPDATE payments SET remittance_text=? WHERE payment_id=?", (text[:20000], payment_id))
-    db.audit(conn, payment_id, "payment", "REMITTANCE_ATTACHED", a.user, None, None, {"file": file.filename, "chars": len(text)})
+
+    conn.execute("UPDATE payments SET remittance_text=? WHERE payment_id=?", (text[:20000], target_pid))
+    db.audit(
+        conn,
+        target_pid,
+        "payment",
+        "REMITTANCE_ATTACHED",
+        a.user,
+        None,
+        None,
+        {"file": file.filename, "chars": len(text), "auto_matched": auto_matched},
+    )
     conn.commit()
-    return {"attached": True, "chars": len(text)}
+    return {"attached": True, "payment_id": target_pid, "auto_matched": auto_matched, "chars": len(text)}
 
 
 @app.get("/api/evaluation")

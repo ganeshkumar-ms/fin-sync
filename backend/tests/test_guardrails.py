@@ -362,6 +362,15 @@ def test_api_end_to_end_guardrails_rbac_and_uploads(tmp_path, monkeypatch):
         unrelated_txt = c.post("/api/remittance/upload", data={"payment_id": "PAY-1001"}, files={"file": ("story.txt", b"Once upon a time in a garden.", "text/plain")})
         assert unrelated_txt.status_code == 400
 
+        # Auto-matched remittance upload (no dropdown / no payment_id required)
+        auto_rem = c.post(
+            "/api/remittance/upload",
+            files={"file": ("raj_advice.txt", b"Remittance from Raj Traders for INR 10,000 covering INV-2001.", "text/plain")},
+        )
+        assert auto_rem.status_code == 200
+        assert auto_rem.json()["auto_matched"] is True
+        assert auto_rem.json()["payment_id"] == "PAY-1001"
+
         # Forged unknown role defaults safely to drafter (403 on approve)
         pay = c.get("/api/payments?status=SUGGESTED").json()[0]
         cid = c.get(f"/api/payments/{pay['payment_id']}").json()["candidates"][0]["candidate_id"]

@@ -137,7 +137,6 @@ function FilePicker({ accept, file, onPick, title, hint, requiredCols, onError }
 }
 
 export default function UploadView({ compact = false, payments = [], roleValue, refreshKey = 0, onChanged, onGoSignals, onSelectPayment, onNewInvoice, notify }) {
-  const [remPid, setRemPid] = useState(payments[0]?.payment_id || '');
   const [invFile, setInvFile] = useState(null);
   const [payFile, setPayFile] = useState(null);
   const [remFile, setRemFile] = useState(null);
@@ -159,8 +158,6 @@ export default function UploadView({ compact = false, payments = [], roleValue, 
     loadInvoices();
   }, [payments.length, refreshKey]);
 
-  const selectedPid = remPid || payments[0]?.payment_id || '';
-
   const upload = async (path, file, clearFn, extra = {}) => {
     if (!file) return notify('Choose a file first.', true);
     const fd = new FormData();
@@ -169,7 +166,10 @@ export default function UploadView({ compact = false, payments = [], roleValue, 
     setBusy(true);
     try {
       const r = await apiFetch(path, roleValue, { method: 'POST', body: fd });
-      const msg = r.imported != null ? `Imported ${r.imported} record(s).` : `Attached remittance (${r.chars} chars).`;
+      const msg =
+        r.imported != null
+          ? `Imported ${r.imported} record(s).`
+          : `Attached remittance to ${r.payment_id} (${r.chars} chars).`;
       notify(msg);
       clearFn(null);
       onChanged();
@@ -281,35 +281,19 @@ export default function UploadView({ compact = false, payments = [], roleValue, 
             <span className="dc-badge">TXT · PDF</span>
           </div>
           <b>Remittance advice</b>
-          <small>Attach unstructured remittance notes to an existing payment.</small>
-          <select
-            className="dc-select"
-            value={selectedPid}
-            onChange={(e) => setRemPid(e.target.value)}
-            aria-label="Target payment"
-          >
-            {payments.length === 0 ? (
-              <option value="">No payments loaded</option>
-            ) : (
-              payments.map((p) => (
-                <option key={p.payment_id} value={p.payment_id}>
-                  {p.payment_id} · {p.payer_name} ({fmtMoney(p.amount, p.currency)})
-                </option>
-              ))
-            )}
-          </select>
+          <small>Auto-matched to the right payment by payer, amount, or reference.</small>
           <FilePicker
             accept=".txt,.pdf"
             file={remFile}
             onPick={setRemFile}
             title="Select remittance document"
-            hint="TXT or PDF · parsed as untrusted evidence"
+            hint="TXT or PDF · auto-linked as untrusted evidence"
             onError={(msg) => notify(msg, true)}
           />
           <button
             className="btn primary dc-submit"
-            disabled={busy || !remFile || !selectedPid}
-            onClick={() => upload('/remittance/upload', remFile, setRemFile, { payment_id: selectedPid })}
+            disabled={busy || !remFile}
+            onClick={() => upload('/remittance/upload', remFile, setRemFile)}
           >
             {busy && remFile ? 'Attaching…' : 'Attach remittance'}
           </button>
