@@ -4,10 +4,12 @@ export const ROLES = [
   { value: 'user3|drafter', label: 'User 3 · Drafter' },
 ];
 
+const NUM_LOCALE = 'en-US';
+
 export const currencySymbol = (currency) => {
   if (!currency) return '¤';
   try {
-    const parts = new Intl.NumberFormat(undefined, {
+    const parts = new Intl.NumberFormat(NUM_LOCALE, {
       style: 'currency',
       currency,
     }).formatToParts(0);
@@ -18,15 +20,15 @@ export const currencySymbol = (currency) => {
 };
 
 export const fmtMoney = (n, currency) => {
-  if (!currency) return Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
+  if (!currency) return Number(n || 0).toLocaleString(NUM_LOCALE, { maximumFractionDigits: 2 });
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat(NUM_LOCALE, {
       style: 'currency',
       currency,
       maximumFractionDigits: 2,
     }).format(Number(n || 0));
   } catch {
-    return `${currency} ${Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`.trim();
+    return `${currency} ${Number(n || 0).toLocaleString(NUM_LOCALE, { maximumFractionDigits: 2 })}`.trim();
   }
 };
 
@@ -36,7 +38,7 @@ export const fmtCompact = (n, currency) => {
     return { num: fmtMoney(v, currency), unit: '' };
   }
   try {
-    const parts = new Intl.NumberFormat(undefined, {
+    const parts = new Intl.NumberFormat(NUM_LOCALE, {
       style: 'currency',
       currency,
       notation: 'compact',
