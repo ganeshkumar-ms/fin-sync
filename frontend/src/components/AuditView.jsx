@@ -7,17 +7,24 @@ const INITIAL_LIMIT = 8;
 
 export default function AuditView({ roleValue, onSelectPayment, notify }) {
   const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState(null);
   const [pid, setPid] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState(null);
 
   const load = async (filterPid) => {
+    setLoading(true);
+    setApiError(null);
     try {
       const q = filterPid ? `?payment_id=${encodeURIComponent(filterPid)}` : '';
       setData(await apiFetch('/audit' + q, roleValue));
       setShowAll(false);
     } catch (e) {
+      setApiError(e.message || 'Unable to load audit trail.');
       notify(e.message, true);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -49,7 +56,31 @@ export default function AuditView({ roleValue, onSelectPayment, notify }) {
         </div>
       </div>
 
-      {data && (
+      {loading && !data ? (
+        <div className="sync-loader-wrap" role="status" aria-live="polite">
+          <div className="sync-loader-head">
+            <div className="sync-spinner" aria-hidden="true">
+              <span />
+              <span />
+              <i />
+            </div>
+            <div>
+              <b>Verifying SHA-256 audit chain…</b>
+              <small>Loading append-only ledger events and cryptographic hashes</small>
+            </div>
+          </div>
+          <div className="val-skel tall" />
+        </div>
+      ) : apiError && !data ? (
+        <div className="api-err-card" role="alert">
+          <div className="overline" style={{ color: '#f2a36f' }}>CONNECTION ERROR</div>
+          <h4>Unable to load audit trail</h4>
+          <p>{apiError}</p>
+          <button type="button" className="btn primary" onClick={() => load(pid.trim())}>
+            Retry
+          </button>
+        </div>
+      ) : data && (
         <div className="ice-panel">
           <div className="ice-panel-head">
             <h4>
