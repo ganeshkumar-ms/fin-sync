@@ -2,6 +2,7 @@ fastapi
 uvicorn[standard]
 python-multipart
 boto3
+mangum
 pytest
 httpx
 # optional: PyMuPDF   (PDF remittance parsing)
