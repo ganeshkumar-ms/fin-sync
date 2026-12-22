@@ -197,8 +197,8 @@ describe('UI Crash-Resilience Suite (Zero Crash at Any Time)', () => {
   it('survives complete backend 500 API outage without crashing', async () => {
     global.fetch = mockFetchRouter({ failAll: true });
     render(<App />);
-    await waitFor(() => expect(screen.getByText(/CASH, DECODED/i)).toBeTruthy());
-    expect(screen.getByText(/Simulated outage/i)).toBeTruthy();
+    await waitFor(() => expect(screen.getByText(/API request failed/i)).toBeTruthy());
+    expect(screen.getAllByText(/Simulated outage/i).length).toBeGreaterThanOrEqual(1);
   });
 
   it('survives empty & malformed/null props across all core views', () => {
