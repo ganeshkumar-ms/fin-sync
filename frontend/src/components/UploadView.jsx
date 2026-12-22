@@ -266,6 +266,9 @@ export default function UploadView({ compact = false, payments = [], roleValue, 
             <h3>Import invoices, payments & remittance advice</h3>
           </div>
           <div className="btn-row">
+            <button className="btn primary" disabled={busy} onClick={openCreateModal}>
+              <PlusIcon /> New invoice
+            </button>
             <button className="btn" disabled={busy} onClick={resetDemo}>
               Reset sample dataset
             </button>
@@ -276,8 +279,11 @@ export default function UploadView({ compact = false, payments = [], roleValue, 
         </div>
       ) : (
         <div className="upload-modal-bar">
-          <span>Upload your CSVs or remittance files, then run matching directly.</span>
+          <span>Upload CSVs/remittance or create a new invoice directly.</span>
           <div className="btn-row">
+            <button className="btn primary" disabled={busy} onClick={openCreateModal}>
+              <PlusIcon /> New invoice
+            </button>
             <button className="btn" disabled={busy} onClick={resetDemo}>
               Reset sample dataset
             </button>
