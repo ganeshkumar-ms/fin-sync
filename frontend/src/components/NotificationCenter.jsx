@@ -80,7 +80,6 @@ export default function NotificationCenter({
 
       payments
         .filter((p) => p.status === 'SUGGESTED')
-        .slice(0, 4)
         .forEach((p) => {
           list.push({
             id: `sug-${p.payment_id}`,

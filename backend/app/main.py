@@ -38,6 +38,7 @@ def startup():
     conn = db.connect()
     if conn.execute("SELECT COUNT(*) n FROM payments").fetchone()["n"] == 0:
         seed.load_demo(conn)
+        engine.run_matching(conn, use_llm_explain=False)
     conn.close()
 
 

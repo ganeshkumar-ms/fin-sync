@@ -64,8 +64,9 @@ def test_api_smoke(tmp_path, monkeypatch):
     monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "t.db"))
     from app.main import app
     with TestClient(app) as c:
-        assert c.post("/api/matches/generate").json()["processed"] == 22
-        assert c.get("/api/summary").json()["total"] == 22
+        summary = c.get("/api/summary").json()
+        assert summary["total"] == 22
+        assert summary["counts"].get("RECEIVED", 0) == 0
         cid = c.get("/api/payments/PAY-1001").json()["candidates"][0]["candidate_id"]
         assert c.post(f"/api/matches/{cid}/approve").status_code == 403  # viewer
         h = {"X-User": "user1", "X-Role": "reviewer"}
