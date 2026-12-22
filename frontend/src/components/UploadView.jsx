@@ -300,21 +300,14 @@ export default function UploadView({ compact = false, payments = [], roleValue, 
         </div>
       </div>
 
-      {!compact && (
+      {!compact && invoices.length > 0 && (
         <div className="ice-panel" style={{ marginTop: 16 }}>
           <div className="ice-panel-head">
-            <div>
-              <h4>Loaded Receivables Ledger ({invoices.length} invoices)</h4>
-              <span>
-                {invoices.filter((i) => i.outstanding_amount > 0).length} open ·{' '}
-                {invoices.filter((i) => i.status === 'SETTLED').length} settled
-              </span>
-            </div>
-            {onNewInvoice && (
-              <button type="button" className="btn primary" onClick={onNewInvoice}>
-                <PlusIcon /> Create invoice
-              </button>
-            )}
+            <h4>Loaded Receivables Ledger ({invoices.length} invoices)</h4>
+            <span>
+              {invoices.filter((i) => i.outstanding_amount > 0).length} open ·{' '}
+              {invoices.filter((i) => i.status === 'SETTLED').length} settled
+            </span>
           </div>
           <div className="data-table-wrap desktop-only-table">
             <table className="data-table">
