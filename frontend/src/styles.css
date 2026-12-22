@@ -1218,25 +1218,25 @@ button { cursor: pointer; }
   background: linear-gradient(155deg, #f8fcfe, #e8f2f7);
   border: 1px solid #c5d8e4;
   border-radius: 12px;
-  padding: 18px;
+  padding: 13px 14px;
   color: var(--navy);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 7px;
   box-shadow: 0 6px 18px rgba(7, 23, 43, .12);
 }
 .dc-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.dc-step { font-family: var(--font-mono); font-size: 10px; letter-spacing: .1em; color: #56738c; font-weight: 600; }
+.dc-step { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: .1em; color: #56738c; font-weight: 600; }
 .dc-badge {
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 9px;
   color: #56738c;
   background: #dcebf3;
-  padding: 3px 7px;
+  padding: 2px 7px;
   border-radius: 5px;
 }
-.drop-card b { font-family: var(--font-display); font-size: 16px; letter-spacing: -0.02em; }
-.drop-card small { font-size: 12px; color: var(--muted-ice); line-height: 1.45; margin-top: -4px; }
+.drop-card b { font-family: var(--font-display); font-size: 14.5px; letter-spacing: -0.02em; }
+.drop-card small { font-size: 11.5px; color: var(--muted-ice); line-height: 1.35; margin-top: -2px; }
 .dc-select {
   width: 100%;
   background: #ffffff;
@@ -1248,7 +1248,7 @@ button { cursor: pointer; }
   outline: none;
 }
 .dc-select:focus { border-color: var(--navy); }
-.dc-submit { width: 100%; justify-content: center; margin-top: auto; padding: 10px 14px; }
+.dc-submit { width: 100%; justify-content: center; margin-top: auto; padding: 8px 12px; }
 
 /* Manual Create Invoice Form */
 .inv-form-grid {
@@ -1289,7 +1289,7 @@ button { cursor: pointer; }
   background: #ffffff;
   border: 1.5px dashed #aec7d8;
   border-radius: 10px;
-  padding: 18px 14px;
+  padding: 11px 10px;
   cursor: pointer;
   transition: border-color .18s ease, background .18s ease, transform .18s ease, box-shadow .18s ease;
 }
@@ -1317,25 +1317,25 @@ button { cursor: pointer; }
   text-align: center;
 }
 .fp-ico {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
   background: linear-gradient(145deg, #e9f3f8, #d7e8f1);
   color: var(--navy);
   display: grid;
   place-items: center;
-  margin-bottom: 4px;
+  margin-bottom: 2px;
 }
-.fp-title { font-size: 13px; font-weight: 600; color: var(--navy); }
-.fp-sub { font-size: 11.5px; color: var(--muted-ice); }
+.fp-title { font-size: 12px; font-weight: 600; color: var(--navy); }
+.fp-sub { font-size: 11px; color: var(--muted-ice); }
 .fp-sub u { color: #2b5a84; text-underline-offset: 2px; font-weight: 600; }
 .fp-hint {
-  margin-top: 4px;
+  margin-top: 2px;
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 9px;
   color: #6a8298;
   background: #f0f6fa;
-  padding: 3px 8px;
+  padding: 2px 7px;
   border-radius: 99px;
 }
 .fp-selected {
