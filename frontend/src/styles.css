@@ -1952,7 +1952,8 @@ button { cursor: pointer; }
   .workbench-head { gap: 10px; margin-bottom: 12px; }
   .workbench-head h3 { font-size: 18px; }
   .wb-tools { width: 100%; display: grid; grid-template-columns: 1fr; gap: 8px; }
-  .wb-tools .btn { width: 100%; justify-content: center; }
+  .wb-tools .btn,
+  .wb-tools .wb-btn { width: 100%; justify-content: center; min-height: 40px; }
   .wb-tools input,
   .wb-tools select {
     width: 100%;

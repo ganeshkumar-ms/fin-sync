@@ -99,9 +99,6 @@ export default function SignalsView({ payments, summary, loading = false, apiErr
             <button className="btn ice" onClick={onNewInvoice}>
               <PlusIcon /> Create invoice
             </button>
-            <button className="wb-btn" onClick={exportCsv} disabled={filtered.length === 0}>
-              <DownloadIcon /> {isFiltered ? `Export CSV (${filtered.length})` : 'Export CSV'}
-            </button>
           </div>
         </div>
 
@@ -169,6 +166,9 @@ export default function SignalsView({ payments, summary, loading = false, apiErr
               <option value="DUPLICATE">Duplicate blocked</option>
               <option value="RECEIVED">Pending match</option>
             </select>
+            <button className="wb-btn" onClick={exportCsv} disabled={filtered.length === 0}>
+              <DownloadIcon /> {isFiltered ? `Export CSV (${filtered.length})` : 'Export CSV'}
+            </button>
           </div>
         </div>
 
