@@ -97,7 +97,7 @@ export default function SignalsView({ payments, summary, loading = false, apiErr
               <PlusIcon /> Import data
             </button>
             <button className="wb-btn" onClick={onNewInvoice}>
-              <PlusIcon /> New invoice
+              <PlusIcon /> Create invoice
             </button>
             <button className="wb-btn" onClick={exportCsv} disabled={filtered.length === 0}>
               <DownloadIcon /> {isFiltered ? `Export CSV (${filtered.length})` : 'Export CSV'}
