@@ -1951,9 +1951,22 @@ button { cursor: pointer; }
   .workbench { padding: 16px 14px 18px; }
   .workbench-head { gap: 10px; margin-bottom: 12px; }
   .workbench-head h3 { font-size: 18px; }
-  .wb-tools { width: 100%; display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .wb-tools {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+  }
+  .wb-tools input:first-child:nth-last-child(3) {
+    grid-column: 1 / -1;
+  }
   .wb-tools .btn,
-  .wb-tools .wb-btn { width: 100%; justify-content: center; min-height: 40px; }
+  .wb-tools .wb-btn {
+    justify-content: center;
+    min-height: 42px;
+    white-space: nowrap;
+    padding: 8px 12px;
+  }
   .wb-tools input,
   .wb-tools select {
     width: 100%;
