@@ -2225,4 +2225,30 @@ button { cursor: pointer; }
     font-size: 12.5px;
     padding: 10px 14px;
   }
+
+  /* Mobile polish for Orbital Loader, API Error Card, and Create Invoice Form */
+  .sync-loader-head {
+    padding: 11px 12px;
+    gap: 11px;
+  }
+  .sync-loader-head b { font-size: 13px; }
+  .sync-loader-head small { font-size: 9.5px; line-height: 1.35; display: block; margin-top: 2px; }
+  .sync-spinner { width: 32px; height: 32px; }
+  .api-err-card { padding: 22px 14px; }
+  .api-err-card .btn { width: 100%; justify-content: center; }
+
+  .inv-form input {
+    font-size: 15px;
+    min-height: 42px;
+  }
+  .ice-panel-head {
+    padding: 12px 14px;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 420px) {
+  .inv-form-grid {
+    grid-template-columns: 1fr;
+  }
 }

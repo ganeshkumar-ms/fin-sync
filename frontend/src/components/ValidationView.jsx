@@ -34,17 +34,29 @@ export default function ValidationView({ roleValue, onSelectPayment, notify }) {
             <div className="overline">BENCHMARK & CONTROLS</div>
             <h3>Rules-only vs. Hybrid benchmark</h3>
           </div>
-          <span style={{ fontSize: 12, color: '#a9d7e6' }}>Running live benchmark…</span>
         </div>
-        <div className="val-skel-grid">
-          <div className="val-skel" />
-          <div className="val-skel" />
-          <div className="val-skel" />
-          <div className="val-skel" />
-        </div>
-        <div className="val-grid-2">
-          <div className="val-skel tall" />
-          <div className="val-skel tall" />
+        <div className="sync-loader-wrap" role="status" aria-live="polite">
+          <div className="sync-loader-head">
+            <div className="sync-spinner" aria-hidden="true">
+              <span />
+              <span />
+              <i />
+            </div>
+            <div>
+              <b>Running live benchmark &amp; controls…</b>
+              <small>Executing Rules-Only vs. Hybrid scenarios and financial control checks</small>
+            </div>
+          </div>
+          <div className="val-skel-grid">
+            <div className="val-skel" />
+            <div className="val-skel" />
+            <div className="val-skel" />
+            <div className="val-skel" />
+          </div>
+          <div className="val-grid-2">
+            <div className="val-skel tall" />
+            <div className="val-skel tall" />
+          </div>
         </div>
       </div>
     );
