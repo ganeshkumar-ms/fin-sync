@@ -204,7 +204,7 @@ export default function UploadView({ compact = false, payments = [], roleValue, 
           </div>
           <div className="btn-row">
             {onNewInvoice && (
-              <button className="btn" disabled={busy} onClick={onNewInvoice}>
+              <button className="btn ice" disabled={busy} onClick={onNewInvoice}>
                 <PlusIcon /> Create invoice
               </button>
             )}

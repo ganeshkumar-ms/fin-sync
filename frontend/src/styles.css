@@ -497,6 +497,18 @@ button { cursor: pointer; }
   color: var(--tangerine-ink);
 }
 .btn.primary:hover:not(:disabled) { background: #f5b082; }
+.btn.ice {
+  background: linear-gradient(145deg, #f0f8fc, #d8ebf4);
+  border-color: #a9d7e6;
+  color: var(--navy);
+  font-weight: 700;
+}
+.btn.ice:hover:not(:disabled) {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: var(--navy);
+  box-shadow: 0 8px 20px rgba(169, 215, 230, .28);
+}
 .btn.bad { background: #fcebe6; border-color: #e8b3a2; color: #9c402d; }
 
 /* Main Navy Receivables Canvas */
