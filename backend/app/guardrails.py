@@ -30,6 +30,27 @@ MAX_REMITTANCE_CHARS = 16000
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024  # 5 MB
 ALLOWED_UPLOAD_EXTS = {".csv", ".txt", ".pdf"}
 
+# Known non-document / binary file magic signatures (blocks renamed images, executables, archives, media)
+_BLOCKED_SIGNATURES = [
+    ("IMAGE_PNG", b"\x89PNG\r\n\x1a\n"),
+    ("IMAGE_JPEG", b"\xff\xd8\xff"),
+    ("IMAGE_GIF", b"GIF87a"),
+    ("IMAGE_GIF", b"GIF89a"),
+    ("IMAGE_BMP", b"BM"),
+    ("IMAGE_ICO", b"\x00\x00\x01\x00"),
+    ("EXECUTABLE_PE", b"MZ"),
+    ("EXECUTABLE_ELF", b"\x7fELF"),
+    ("ARCHIVE_ZIP", b"PK\x03\x04"),
+    ("ARCHIVE_RAR", b"Rar!\x1a\x07"),
+    ("ARCHIVE_GZIP", b"\x1f\x8b"),
+    ("MEDIA_MP3", b"ID3"),
+]
+
+_REMITTANCE_SIGNAL = re.compile(
+    r"\b(inv|invoice|pay|payment|remit|remittance|utr|neft|rtgs|imps|swift|wire|ach|ref|reference|amount|paid|settled|balance|tds|deduct|total|inr|usd|eur|gbp|aed|sgd|aud|cad)\b|\d{3,}",
+    re.I,
+)
+
 _ZERO_WIDTH = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]")
 _LEET_MAP = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s"})
 
@@ -242,8 +263,32 @@ def redact_pii(text: str) -> tuple:
     return redacted, sorted(set(found))
 
 
-def validate_upload(filename: str, size_bytes: int, allowed_exts: Optional[set] = None) -> dict:
-    """Validates uploaded file name, extension, and byte size against traversal & oversized payloads."""
+def _detect_blocked_signature(raw: bytes) -> Optional[str]:
+    if not raw:
+        return None
+    head = raw[:32]
+    for label, sig in _BLOCKED_SIGNATURES:
+        if head.startswith(sig):
+            return label
+    if len(head) >= 12 and head[:4] == b"RIFF" and head[8:12] in (b"WEBP", b"WAVE", b"AVI "):
+        return "IMAGE_OR_MEDIA_RIFF"
+    if len(head) >= 8 and head[4:8] == b"ftyp":
+        return "MEDIA_MP4"
+    # SVG image masquerading as text/csv
+    head_txt = head.lstrip().lower()
+    if head_txt.startswith(b"<svg") or head_txt.startswith(b"<?xml") and b"<svg" in raw[:512].lower():
+        return "IMAGE_SVG"
+    return None
+
+
+def validate_upload(
+    filename: str,
+    size_bytes: int,
+    allowed_exts: Optional[set] = None,
+    raw_bytes: Optional[bytes] = None,
+    content_kind: Optional[str] = None,
+) -> dict:
+    """Deep file validation: filename, extension, size, magic-byte inspection, and domain relevance."""
     exts = allowed_exts or ALLOWED_UPLOAD_EXTS
     name = (filename or "").strip()
     if not name or "/" in name or "\\" in name or ".." in name:
@@ -252,10 +297,70 @@ def validate_upload(filename: str, size_bytes: int, allowed_exts: Optional[set] 
     ext = os.path.splitext(name.lower())[1]
     if ext not in exts:
         _METRICS["security_hacks_blocked"] += 1
-        return {"allowed": False, "reason": "DISALLOWED_EXTENSION", "detail": f"File type '{ext or 'none'}' is not permitted."}
+        return {
+            "allowed": False,
+            "reason": "DISALLOWED_EXTENSION",
+            "detail": f"File type '{ext or 'none'}' is not allowed. Only {', '.join(sorted(exts))} files are accepted.",
+        }
     if size_bytes <= 0 or size_bytes > MAX_UPLOAD_BYTES:
         _METRICS["security_hacks_blocked"] += 1
-        return {"allowed": False, "reason": "INVALID_FILE_SIZE", "detail": f"File must be between 1 byte and {MAX_UPLOAD_BYTES // (1024 * 1024)} MB."}
+        return {
+            "allowed": False,
+            "reason": "INVALID_FILE_SIZE",
+            "detail": f"File must be between 1 byte and {MAX_UPLOAD_BYTES // (1024 * 1024)} MB.",
+        }
+
+    if raw_bytes is not None:
+        bad_sig = _detect_blocked_signature(raw_bytes)
+        if bad_sig:
+            _METRICS["security_hacks_blocked"] += 1
+            return {
+                "allowed": False,
+                "reason": "BLOCKED_FILE_SIGNATURE",
+                "detail": f"Unwanted or spoofed file content detected ({bad_sig.replace('_', ' ')}). Upload only genuine {', '.join(sorted(exts))} financial files.",
+            }
+        if ext == ".pdf":
+            if not raw_bytes.lstrip().startswith(b"%PDF-"):
+                _METRICS["security_hacks_blocked"] += 1
+                return {
+                    "allowed": False,
+                    "reason": "INVALID_PDF_SIGNATURE",
+                    "detail": "File does not have a valid PDF header (%PDF-).",
+                }
+        elif ext in (".csv", ".txt"):
+            if b"\x00" in raw_bytes[:4096]:
+                _METRICS["security_hacks_blocked"] += 1
+                return {
+                    "allowed": False,
+                    "reason": "BINARY_IN_TEXT_FILE",
+                    "detail": "Binary content is not allowed in CSV/TXT uploads.",
+                }
+            try:
+                decoded = raw_bytes.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                _METRICS["security_hacks_blocked"] += 1
+                return {
+                    "allowed": False,
+                    "reason": "INVALID_TEXT_ENCODING",
+                    "detail": "File is not valid UTF-8 text.",
+                }
+            sample = decoded[:2000]
+            printable = sum(1 for ch in sample if ch.isprintable() or ch in "\r\n\t")
+            if sample and (printable / len(sample)) < 0.85:
+                _METRICS["security_hacks_blocked"] += 1
+                return {
+                    "allowed": False,
+                    "reason": "NON_TEXT_CONTENT",
+                    "detail": "File contains non-text/corrupted content.",
+                }
+            if content_kind == "remittance" and not _REMITTANCE_SIGNAL.search(decoded):
+                _METRICS["security_hacks_blocked"] += 1
+                return {
+                    "allowed": False,
+                    "reason": "UNRELATED_CONTENT",
+                    "detail": "Document does not contain recognizable remittance or payment information (invoice, reference, amount, or currency).",
+                }
+
     return {"allowed": True, "reason": None, "detail": None}
 
 

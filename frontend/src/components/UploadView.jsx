@@ -9,13 +9,63 @@ const fmtBytes = (b) => {
   return `${(b / (1024 * 1024)).toFixed(1)} MB`;
 };
 
-function FilePicker({ accept, file, onPick, title, hint }) {
+const MAX_BYTES = 5 * 1024 * 1024;
+const BLOCKED_MIMES = /^(image|video|audio)\//i;
+
+async function validateClientFile(file, accept, requiredCols) {
+  if (!file) return 'No file selected.';
+  if (file.size <= 0) return 'File is empty.';
+  if (file.size > MAX_BYTES) return 'File exceeds the 5 MB limit.';
+  if (file.type && BLOCKED_MIMES.test(file.type)) {
+    return `Unwanted file type (${file.type}). Images and media files are not allowed.`;
+  }
+  const exts = accept.split(',').map((s) => s.trim().toLowerCase());
+  const dot = file.name.lastIndexOf('.');
+  const ext = dot >= 0 ? file.name.slice(dot).toLowerCase() : '';
+  if (!exts.includes(ext)) {
+    return `Unsupported file '${file.name}'. Allowed: ${exts.join(', ')}.`;
+  }
+  // Inspect magic bytes to catch images/executables renamed to .csv / .txt / .pdf
+  const buf = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  const startsWith = (...bytes) => bytes.every((b, i) => buf[i] === b);
+  if (
+    startsWith(0x89, 0x50, 0x4e, 0x47) || // PNG
+    startsWith(0xff, 0xd8, 0xff) ||       // JPEG
+    startsWith(0x47, 0x49, 0x46, 0x38) || // GIF
+    startsWith(0x42, 0x4d) ||             // BMP
+    startsWith(0x4d, 0x5a) ||             // EXE/PE
+    startsWith(0x50, 0x4b, 0x03, 0x04)    // ZIP/DOCX/XLSX
+  ) {
+    return 'Spoofed or binary file detected (image/executable/archive). Please upload a genuine financial file.';
+  }
+  if (ext === '.pdf' && !startsWith(0x25, 0x50, 0x44, 0x46, 0x2d)) {
+    return 'Invalid PDF file (missing %PDF- signature).';
+  }
+  if (ext === '.csv' && requiredCols?.length) {
+    const firstLine = (await file.slice(0, 2048).text()).split(/\r?\n/)[0] || '';
+    const cols = firstLine.replace(/^\uFEFF/, '').split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
+    const missing = requiredCols.filter((c) => !cols.includes(c));
+    if (missing.length) {
+      return `Unrelated CSV — missing required columns: ${missing.join(', ')}.`;
+    }
+  }
+  return null;
+}
+
+function FilePicker({ accept, file, onPick, title, hint, requiredCols, onError }) {
   const inputRef = useRef();
   const [dragOver, setDragOver] = useState(false);
 
-  const handleFiles = (list) => {
+  const handleFiles = async (list) => {
     const f = list?.[0];
-    if (f) onPick(f);
+    if (!f) return;
+    const err = await validateClientFile(f, accept, requiredCols);
+    if (err) {
+      onError?.(err);
+      if (inputRef.current) inputRef.current.value = '';
+      return;
+    }
+    onPick(f);
   };
 
   return (
@@ -201,6 +251,8 @@ export default function UploadView({ compact = false, payments = [], roleValue, 
             onPick={setInvFile}
             title="Select invoice file"
             hint="CSV · invoice_id, customer_id, amount, currency"
+            requiredCols={['invoice_id', 'customer_id', 'customer_name', 'original_amount', 'currency']}
+            onError={(msg) => notify(msg, true)}
           />
           <button
             className="btn primary dc-submit"
@@ -224,6 +276,8 @@ export default function UploadView({ compact = false, payments = [], roleValue, 
             onPick={setPayFile}
             title="Select payment file"
             hint="CSV · payment_id, bank_txn_id, payer_name, amount"
+            requiredCols={['payment_id', 'bank_txn_id', 'payer_name', 'amount', 'currency']}
+            onError={(msg) => notify(msg, true)}
           />
           <button
             className="btn primary dc-submit"
@@ -263,6 +317,7 @@ export default function UploadView({ compact = false, payments = [], roleValue, 
             onPick={setRemFile}
             title="Select remittance document"
             hint="TXT or PDF · parsed as untrusted evidence"
+            onError={(msg) => notify(msg, true)}
           />
           <button
             className="btn primary dc-submit"

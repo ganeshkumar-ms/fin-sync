@@ -143,9 +143,32 @@ def test_csv_formula_injection_neutralized_while_numbers_preserved():
 def test_upload_validation_blocks_traversal_bad_ext_and_oversized():
     assert not guardrails.validate_upload("../../etc/passwd", 100)["allowed"]
     assert not guardrails.validate_upload("malware.exe", 500)["allowed"]
+    assert not guardrails.validate_upload("photo.png", 500)["allowed"]
+    assert not guardrails.validate_upload("photo.jpg", 500)["allowed"]
     assert not guardrails.validate_upload("empty.csv", 0)["allowed"]
     assert not guardrails.validate_upload("huge.csv", guardrails.MAX_UPLOAD_BYTES + 1)["allowed"]
     assert guardrails.validate_upload("invoices.csv", 1024, {".csv"})["allowed"]
+
+
+def test_upload_validation_blocks_spoofed_images_binaries_and_unrelated_files():
+    png_bytes = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDRfakeimagebytes"
+    jpg_bytes = b"\xff\xd8\xff\xe0\x00\x10JFIFfakejpeg"
+    exe_bytes = b"MZ\x90\x00\x03\x00\x00\x00fakeexe"
+    svg_bytes = b"<svg xmlns='http://www.w3.org/2000/svg'><circle r='10'/></svg>"
+
+    # Image / executable / SVG renamed to .csv or .pdf must be rejected
+    assert guardrails.validate_upload("invoices.csv", len(png_bytes), {".csv"}, raw_bytes=png_bytes)["reason"] == "BLOCKED_FILE_SIGNATURE"
+    assert guardrails.validate_upload("payments.csv", len(jpg_bytes), {".csv"}, raw_bytes=jpg_bytes)["reason"] == "BLOCKED_FILE_SIGNATURE"
+    assert guardrails.validate_upload("remittance.pdf", len(exe_bytes), {".pdf"}, raw_bytes=exe_bytes)["reason"] == "BLOCKED_FILE_SIGNATURE"
+    assert guardrails.validate_upload("remittance.txt", len(svg_bytes), {".txt"}, raw_bytes=svg_bytes)["reason"] == "BLOCKED_FILE_SIGNATURE"
+    # Fake PDF without %PDF- header
+    assert guardrails.validate_upload("fake.pdf", 20, {".pdf"}, raw_bytes=b"hello not a pdf")["reason"] == "INVALID_PDF_SIGNATURE"
+    # Unrelated non-financial text uploaded as remittance
+    unrelated = b"The quick brown fox jumps over the lazy dog in the sunny park."
+    assert guardrails.validate_upload("notes.txt", len(unrelated), {".txt"}, raw_bytes=unrelated, content_kind="remittance")["reason"] == "UNRELATED_CONTENT"
+    # Genuine remittance text passes
+    valid_rem = b"Payment advice: settled INV-2001 for INR 10,000 via NEFT."
+    assert guardrails.validate_upload("advice.txt", len(valid_rem), {".txt"}, raw_bytes=valid_rem, content_kind="remittance")["allowed"]
 
 
 def test_payload_sanitization_strips_control_chars_and_caps_length():
@@ -319,11 +342,15 @@ def test_api_end_to_end_guardrails_rbac_and_uploads(tmp_path, monkeypatch):
             assert resp.get("guardrail_blocked"), hack
             assert resp["payment_ids"] == []
 
-        # Malicious upload blocked (bad extension & path traversal)
+        # Malicious & unwanted uploads blocked (bad extension, path traversal, spoofed PNG-as-CSV, unrelated text)
         bad_ext = c.post("/api/invoices/upload", files={"file": ("evil.exe", b"MZ...", "application/octet-stream")})
         assert bad_ext.status_code == 400
+        spoofed_png = c.post("/api/invoices/upload", files={"file": ("invoices.csv", b"\x89PNG\r\n\x1a\nfake", "text/csv")})
+        assert spoofed_png.status_code == 400
         bad_path = c.post("/api/remittance/upload", data={"payment_id": "PAY-1001"}, files={"file": ("../../etc/passwd", b"x", "text/plain")})
         assert bad_path.status_code == 400
+        unrelated_txt = c.post("/api/remittance/upload", data={"payment_id": "PAY-1001"}, files={"file": ("story.txt", b"Once upon a time in a garden.", "text/plain")})
+        assert unrelated_txt.status_code == 400
 
         # Forged unknown role defaults safely to drafter (403 on approve)
         pay = c.get("/api/payments?status=SUGGESTED").json()[0]

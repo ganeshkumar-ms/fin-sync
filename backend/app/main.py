@@ -203,10 +203,10 @@ def audit_log(payment_id: str = None, limit: int = Query(300, le=2000), conn=Dep
 
 def _read_csv(f: UploadFile):
     raw = f.file.read()
-    v = guardrails.validate_upload(f.filename, len(raw), {".csv"})
+    v = guardrails.validate_upload(f.filename, len(raw), {".csv"}, raw_bytes=raw, content_kind="csv")
     if not v["allowed"]:
         raise HTTPException(400, v["detail"])
-    rows_ = list(csv.DictReader(io.StringIO(raw.decode("utf-8-sig", "replace"))))
+    rows_ = list(csv.DictReader(io.StringIO(raw.decode("utf-8-sig"))))
     return [{k: guardrails.sanitize_csv_cell(val) for k, val in row.items()} for row in rows_]
 
 
@@ -253,7 +253,7 @@ def upload_payments(file: UploadFile = File(...), a=Depends(Actor), conn=Depends
 @app.post("/api/remittance/upload")
 def upload_remittance(payment_id: str = Form(...), file: UploadFile = File(...), a=Depends(Actor), conn=Depends(get_conn)):
     raw = file.file.read()
-    v = guardrails.validate_upload(file.filename, len(raw), {".txt", ".pdf"})
+    v = guardrails.validate_upload(file.filename, len(raw), {".txt", ".pdf"}, raw_bytes=raw, content_kind="remittance")
     if not v["allowed"]:
         raise HTTPException(400, v["detail"])
     if file.filename.lower().endswith(".pdf"):
