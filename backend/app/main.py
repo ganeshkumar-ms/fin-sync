@@ -9,9 +9,9 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import ai, db, engine, evaluate, seed, workflow
+from . import ai, db, engine, evaluate, guardrails, seed, workflow
 
-app = FastAPI(title="FIN SYNC — Smart Invoice Matching", version="1.0")
+app = FastAPI(title="Fin Sync — Smart Invoice Matching", version="1.0")
 FRONTEND_DIST = os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "dist")
 
 
@@ -54,7 +54,7 @@ def _payment_row(p):
 
 @app.get("/api/health")
 def health(conn=Depends(get_conn)):
-    return {"ok": True, "ai": ai.status(), "audit_chain": db.verify_audit_chain(conn)}
+    return {"ok": True, "ai": ai.status(), "guardrails": guardrails.status(), "audit_chain": db.verify_audit_chain(conn)}
 
 
 @app.get("/api/summary")

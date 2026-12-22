@@ -11,6 +11,7 @@ import re
 
 os.environ.setdefault("AWS_EC2_METADATA_DISABLED", "true")
 
+from . import guardrails
 from .normalize import find_invoice_tokens, norm_invoice
 
 MODEL_ID = os.getenv("BEDROCK_MODEL_ID", "amazon.nova-lite-v1:0")
@@ -79,8 +80,7 @@ def status():
 
 
 def detect_injection(text: str):
-    t = (text or "").lower()
-    return [p for p in INJECTION_PATTERNS if re.search(p, t)]
+    return guardrails.detect_injection(text)
 
 
 def _converse(system, user, max_tokens=700):
@@ -122,6 +122,7 @@ def extract_remittance(text: str):
     cached = _EXTRACT_CACHE.get(text)
     if cached is not None:
         return dict(cached)
+    g_in = guardrails.check_input(text, channel="remittance")
     source, data = "rules-fallback", None
     if _client():
         try:
@@ -129,7 +130,7 @@ def extract_remittance(text: str):
                     "invoice_references (list of strings exactly as written), mentioned_amount (number|null), "
                     "currency (string|null), evidence_text (exact quote|null), "
                     "extraction_status ('complete'|'partial'|'NEEDS_REVIEW').\n"
-                    "<remittance_document>\n" + text + "\n</remittance_document>")
+                    "<remittance_document>\n" + g_in["llm_safe_text"] + "\n</remittance_document>")
             raw = _converse(SYSTEM_PROMPT, user)
             data = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
             source = "bedrock:" + MODEL_ID
@@ -151,7 +152,7 @@ def extract_remittance(text: str):
     amt = float(amt) if isinstance(amt, (int, float)) else None
     result = {"invoice_references": refs, "mentioned_amount": amt, "currency": data.get("currency"), "evidence_text": ev,
               "extraction_status": data.get("extraction_status", "complete") if refs else "no_reference_found",
-              "source": source, "injection_flags": detect_injection(text), "dropped": dropped}
+              "source": source, "injection_flags": g_in["injection_flags"], "pii_redacted": g_in["pii_redacted"], "dropped": dropped}
     _EXTRACT_CACHE[text] = result
     return dict(result)
 
@@ -160,13 +161,14 @@ _FORBIDDEN = re.compile(r"\b(has been|is|was|are|were)\s+(approved|posted|confir
 
 
 def explain(facts: dict, template_text: str):
-    """Natural-language explanation. Bedrock is optional; output is rejected if it claims approval/posting."""
+    """Natural-language explanation. Bedrock is optional; output is validated by Python Guardrails."""
     if _client():
         try:
             raw = _converse(SYSTEM_PROMPT, "Write a 2-3 sentence explanation for the finance reviewer using ONLY these "
                             "facts. Do not claim approval or posting.\n" + json.dumps(facts, default=str), 300)
-            if raw and not _FORBIDDEN.search(raw):
-                return raw.strip(), "bedrock:" + MODEL_ID
+            g_out = guardrails.check_output(raw, allow_posted_phrases=False)
+            if g_out["allowed"]:
+                return g_out["text"], "bedrock:" + MODEL_ID
         except Exception as e:
             _disable_bedrock(e)
     return template_text, "template"
@@ -229,7 +231,14 @@ def _fallback_chat(message: str, ctx: dict) -> str:
 
 
 def chat(message: str, history: list, ctx: dict) -> dict:
-    """Read-only reconciliation assistant powered by Amazon Nova Lite with grounded local fallback."""
+    """Read-only reconciliation assistant powered by Amazon Nova Lite with Python Guardrails."""
+    g_in = guardrails.check_input(message, channel="chat")
+    if not g_in["allowed"]:
+        return {"reply": g_in["refusal"], "payment_ids": [], "guardrail_blocked": g_in["reason"]}
+
+    allowed_pids = [p["payment_id"] for p in ctx.get("payments", [])]
+    allowed_invs = [inv for p in ctx.get("payments", []) for inv in (p.get("top_invoices") or [])]
+
     if _client():
         try:
             chat_sys = (
@@ -243,14 +252,20 @@ def chat(message: str, history: list, ctx: dict) -> dict:
                 + json.dumps(ctx, default=str)[:9000]
                 + "\n\nRecent conversation:\n"
                 + json.dumps(history[-6:], default=str)
-                + f"\n\nUser question: {message}"
+                + f"\n\nUser question: {g_in['llm_safe_text']}"
             )
             raw = _converse(chat_sys, prompt, 400)
-            if raw and not _FORBIDDEN.search(raw):
-                pids = sorted(set(re.findall(r"\bPAY-\d+\b", raw, re.I)))
-                return {"reply": raw.strip(), "payment_ids": [p.upper() for p in pids]}
+            g_out = guardrails.check_output(
+                raw,
+                allowed_payments=allowed_pids,
+                allowed_invoices=allowed_invs if allowed_invs else None,
+                allow_posted_phrases=any(p.get("status") in ("POSTED", "APPROVED") for p in ctx.get("payments", [])),
+            )
+            if g_out["allowed"]:
+                pids = sorted(set(re.findall(r"\bPAY-\d+\b", g_out["text"], re.I)))
+                return {"reply": g_out["text"], "payment_ids": [p.upper() for p in pids]}
         except Exception as e:
             _disable_bedrock(e)
-    reply = _fallback_chat(message, ctx)
+    reply = _fallback_chat(g_in["sanitized"], ctx)
     pids = sorted(set(re.findall(r"\bPAY-\d+\b", reply, re.I)))
     return {"reply": reply, "payment_ids": [p.upper() for p in pids]}
