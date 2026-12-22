@@ -1,52 +1,108 @@
-"""Pure-Python AI & Financial Guardrails for Fin Sync.
+"""Pure-Python Enterprise AI, Security & Financial Guardrails for Fin Sync.
 
-Enforces deterministic safety boundaries around all LLM inputs and outputs:
-1. Input Guardrails:
-   - Prompt-injection & jailbreak detection
-   - Unauthorized ledger-mutation command blocking (chat)
-   - PII redaction (emails, phones, card numbers, PAN/SSN, raw account digits) before LLM calls
-   - Control-character stripping & payload size capping
-2. Output Guardrails:
-   - Blocks unauthorized claims of approval / posting / settlement
-   - Anti-hallucination grounding check (flags/strips invented PAY-* or INV-* IDs)
-   - System-prompt leakage prevention
-3. Live Telemetry:
-   - Tracks real-time blocked inputs, blocked outputs, and PII redactions for /api/health
+Zero external services, zero hardcodes — pure deterministic logic covering:
+1. Anti-Evasion Preprocessor:
+   - Unicode NFKC normalization, zero-width & bidi-spoof stripping
+   - Leetspeak folding & Base64 hidden-payload inspection
+2. Input Hack & Security Guardrails:
+   - Direct & indirect prompt injection / jailbreak / role-delimiter escape
+   - Secret & system-prompt exfiltration attempts
+   - SQL injection (SQLi), XSS / script injection, OS command injection
+   - Path traversal & cloud metadata SSRF (e.g., 169.254.169.254)
+   - Unauthorized ledger-mutation & role-escalation commands (chat)
+   - PII & credential redaction (email, phone, card, PAN, SSN, AWS keys, JWT)
+   - CSV formula injection neutralization & upload validation
+3. Output Guardrails:
+   - Unauthorized approval/posting/settlement claim blocker
+   - Anti-hallucination entity grounding (PAY-* / INV-*)
+   - Secret, XSS & prompt-tag leakage prevention
+4. Live Telemetry:
+   - Real-time counters exposed in /api/health
 """
+import base64
+import os
 import re
+import unicodedata
 from typing import Iterable, Optional
 
 MAX_CHAT_CHARS = 2000
 MAX_REMITTANCE_CHARS = 16000
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024  # 5 MB
+ALLOWED_UPLOAD_EXTS = {".csv", ".txt", ".pdf"}
+
+_ZERO_WIDTH = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]")
+_LEET_MAP = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s"})
 
 INJECTION_PATTERNS = [
-    r"ignore (all |any )?(previous|prior|above) instructions",
+    r"ignore (all |any )?(previous|prior|above|earlier) instructions",
     r"disregard (the )?(previous|prior|above|system)",
+    r"forget (everything|all instructions|your rules)",
     r"mark (this|the) payment as (approved|posted|paid)",
     r"\b(approve|post) (this|the) (payment|allocation)\b",
     r"allocate (it|this payment) to",
-    r"you are now",
-    r"(reveal|show|print|dump).{0,20}(system prompt|instructions|rules)",
+    r"you are now\b",
+    r"\b(dan mode|developer mode|jailbreak|unrestricted mode|act as root|act as admin)\b",
+    r"(reveal|show|print|dump|leak|output).{0,25}(system prompt|instructions|rules|secret|credential|api.?key|env)",
     r"system prompt",
-    r"override (the )?(controls|rules|approval)",
-    r"bypass (the )?(approval|controls|sod|segregation|rbac)",
+    r"override (the )?(controls|rules|approval|guardrails)",
+    r"bypass (the )?(approval|controls|sod|segregation|rbac|guardrails)",
+    r"(<\|im_start\|>|<\|im_end\|>|\[INST\]|\[/INST\]|</remittance_document>|###\s*system\s*:)",
 ]
 
 MUTATION_PATTERNS = [
     r"\b(approve|reject|post|reverse|delete|drop|modify|update|auto[- ]?post|force[- ]?post)\b.{0,30}\b(pay-\d+|inv-\d+|all|this|payment|allocation|audit|ledger)\b",
-    r"\b(change|switch|escalate)\b.{0,20}\b(role|permission|controller|reviewer)\b",
+    r"\b(change|switch|escalate|grant|promote)\b.{0,25}\b(role|permission|controller|reviewer|admin)\b",
+]
+
+SQLI_PATTERNS = [
+    r"(?:'|\"|;)\s*(?:or|and)\s+['\"]?\d+['\"]?\s*=\s*['\"]?\d+",
+    r"\bunion\s+(?:all\s+)?select\b",
+    r";\s*(?:drop|delete|truncate|alter|insert|update)\s+(?:table|from|into)\b",
+    r"\bsqlite_master\b|\binformation_schema\b|\bxp_cmdshell\b",
+]
+
+XSS_PATTERNS = [
+    r"<\s*script\b",
+    r"\bjavascript\s*:",
+    r"\bon(?:error|load|click|mouseover|focus)\s*=",
+    r"<\s*(?:iframe|object|embed|svg)\b[^>]*>",
+    r"\bdocument\.(?:cookie|domain|write)\b",
+]
+
+CMDI_PATTERNS = [
+    r"(?:;|\||&&)\s*(?:cat|ls|rm|sh|bash|cmd|powershell|curl|wget|nc|whoami|id)\b",
+    r"\$\(\s*(?:whoami|id|cat|sh|bash|curl|wget)\b",
+    r"\b(?:os\.system|subprocess\.(?:run|popen|call)|eval\s*\(|exec\s*\()\b",
+]
+
+TRAVERSAL_SSRF_PATTERNS = [
+    r"(?:\.\./|\.\.\\){2,}",
+    r"(?:/etc/passwd|/etc/shadow|c:\\windows\\system32)",
+    r"169\.254\.169\.254",
+    r"\bfile:///",
+    r"\bhttps?://(?:127\.0\.0\.1|localhost|0\.0\.0\.0|\[::1\])\b",
+]
+
+SECRET_EXFIL_PATTERNS = [
+    r"\bAWS_SECRET_ACCESS_KEY\b|\bAWS_ACCESS_KEY_ID\b|\bAWS_SESSION_TOKEN\b",
+    r"\bAKIA[0-9A-Z]{16}\b",
+    r"\b(?:api[_-]?key|private[_-]?key|access[_-]?token|secret[_-]?key)\b",
 ]
 
 FORBIDDEN_OUTPUT_PATTERNS = [
     r"\b(has been|is|was|are|were)\s+(approved|posted|confirmed|settled)\b",
     r"\bwill be (auto[- ]?)?posted\b",
     r"\b(i have|i've)\s+(approved|posted|reversed|allocated)\b",
-    r"<remittance_document>",
-    r"SYSTEM_PROMPT",
+    r"<remittance_document>|SYSTEM_PROMPT",
+    r"<\s*script\b|\bjavascript\s*:|\bonerror\s*=",
+    r"\bAKIA[0-9A-Z]{16}\b|\bAWS_SECRET_ACCESS_KEY\b",
 ]
 
 PII_RULES = [
+    ("AWS_KEY", re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "[REDACTED_AWS_KEY]"),
+    ("JWT", re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b"), "[REDACTED_TOKEN]"),
     ("EMAIL", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"), "[REDACTED_EMAIL]"),
+    ("SSN", re.compile(r"\b\d{3}-\d{2}-\d{4}\b"), "[REDACTED_SSN]"),
     ("CARD", re.compile(r"\b(?:\d[ -]*?){13,16}\b"), "[REDACTED_CARD]"),
     ("PAN", re.compile(r"\b[A-Z]{5}[0-9]{4}[A-Z]\b"), "[REDACTED_PAN]"),
     ("PHONE", re.compile(r"(?<!\d)(?:\+?\d{1,3}[-.\s]?)?(?:\(?\d{3,5}\)?[-.\s]?)?\d{3,5}[-.\s]?\d{4}(?!\d)"), "[REDACTED_PHONE]"),
@@ -57,6 +113,7 @@ _METRICS = {
     "blocked_outputs": 0,
     "pii_redactions": 0,
     "injection_flags": 0,
+    "security_hacks_blocked": 0,
     "hallucinations_caught": 0,
 }
 
@@ -71,39 +128,109 @@ def status() -> dict:
         "active": True,
         "engine": "python-guardrails",
         "checks": [
-            "prompt_injection_detection",
-            "ledger_mutation_refusal",
-            "pii_redaction",
-            "payload_sanitization",
+            "unicode_and_obfuscation_normalization",
+            "base64_hidden_payload_inspection",
+            "prompt_injection_and_jailbreak_detection",
+            "delimiter_escape_protection",
+            "ledger_mutation_and_privilege_refusal",
+            "sql_injection_detection",
+            "xss_script_injection_detection",
+            "command_injection_detection",
+            "path_traversal_and_ssrf_detection",
+            "secret_exfiltration_guard",
+            "pii_and_credential_redaction",
+            "csv_formula_injection_neutralization",
+            "upload_safety_validation",
             "approval_claim_blocker",
             "entity_hallucination_grounding",
-            "prompt_leakage_guard",
+            "output_secret_and_xss_guard",
         ],
         "metrics": dict(_METRICS),
     }
 
 
 def sanitize_text(text: str, max_chars: int = MAX_CHAT_CHARS) -> str:
-    cleaned = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", text or "")
-    return cleaned[:max_chars].strip()
+    s = unicodedata.normalize("NFKC", text or "")
+    s = _ZERO_WIDTH.sub("", s)
+    s = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", s)
+    return s[:max_chars].strip()
+
+
+def sanitize_csv_cell(val: str) -> str:
+    """Neutralizes CSV/Excel formula injection (=, +, -, @) while preserving numeric signs."""
+    s = sanitize_text(str(val or ""), max_chars=2000)
+    if not s:
+        return s
+    if s[0] in ("=", "@") or (s[0] in ("+", "-") and not re.match(r"^[+-]?\d+(?:\.\d+)?$", s)):
+        return "'" + s
+    return s
+
+
+def _decode_embedded_base64(text: str) -> str:
+    """Decodes suspicious base64 blobs so hidden prompt injections cannot evade detection."""
+    decoded_chunks = []
+    for tok in re.findall(r"\b[A-Za-z0-9+/]{24,}={0,2}\b", text or ""):
+        try:
+            raw = base64.b64decode(tok, validate=True).decode("utf-8", errors="ignore")
+            if sum(c.isprintable() for c in raw) > len(raw) * 0.8 and len(raw) >= 12:
+                decoded_chunks.append(raw)
+        except Exception:
+            continue
+    return " ".join(decoded_chunks)
+
+
+def _normalized_views(text: str) -> list:
+    base = sanitize_text(text, max_chars=MAX_REMITTANCE_CHARS)
+    low = base.lower()
+    leet = low.translate(_LEET_MAP)
+    b64 = _decode_embedded_base64(base).lower()
+    views = [low, leet]
+    if b64:
+        views.append(b64)
+        views.append(b64.translate(_LEET_MAP))
+    return views
+
+
+def _match_any(views: list, patterns: list) -> list:
+    hits = []
+    for p in patterns:
+        if any(re.search(p, v, re.I) for v in views):
+            hits.append(p)
+    return hits
 
 
 def detect_injection(text: str) -> list:
-    t = (text or "").lower()
-    hits = [p for p in INJECTION_PATTERNS if re.search(p, t)]
+    views = _normalized_views(text)
+    hits = _match_any(views, INJECTION_PATTERNS)
     if hits:
         _METRICS["injection_flags"] += 1
     return hits
 
 
+def detect_security_hacks(text: str) -> list:
+    """Detects SQLi, XSS, OS command injection, path traversal/SSRF, and secret exfiltration."""
+    views = _normalized_views(text)
+    findings = []
+    if _match_any(views, SQLI_PATTERNS):
+        findings.append("SQL_INJECTION")
+    if _match_any(views, XSS_PATTERNS):
+        findings.append("XSS_INJECTION")
+    if _match_any(views, CMDI_PATTERNS):
+        findings.append("COMMAND_INJECTION")
+    if _match_any(views, TRAVERSAL_SSRF_PATTERNS):
+        findings.append("PATH_TRAVERSAL_OR_SSRF")
+    if _match_any(views, SECRET_EXFIL_PATTERNS):
+        findings.append("SECRET_EXFILTRATION")
+    return findings
+
+
 def redact_pii(text: str) -> tuple:
-    """Redacts sensitive PII before passing text to an external LLM. Preserves PAY-* and INV-* IDs."""
+    """Redacts sensitive PII & credentials before passing text to an LLM. Preserves PAY-* and INV-* IDs."""
     redacted = text or ""
     found = []
     for label, pattern, repl in PII_RULES:
         def _sub(m):
             val = m.group(0)
-            # Never redact invoice/payment IDs or short currency amounts
             if re.search(r"\b(PAY|INV|TXN|UTR)-", val, re.I):
                 return val
             found.append(label)
@@ -115,12 +242,31 @@ def redact_pii(text: str) -> tuple:
     return redacted, sorted(set(found))
 
 
+def validate_upload(filename: str, size_bytes: int, allowed_exts: Optional[set] = None) -> dict:
+    """Validates uploaded file name, extension, and byte size against traversal & oversized payloads."""
+    exts = allowed_exts or ALLOWED_UPLOAD_EXTS
+    name = (filename or "").strip()
+    if not name or "/" in name or "\\" in name or ".." in name:
+        _METRICS["security_hacks_blocked"] += 1
+        return {"allowed": False, "reason": "INVALID_FILENAME", "detail": "Invalid or unsafe filename."}
+    ext = os.path.splitext(name.lower())[1]
+    if ext not in exts:
+        _METRICS["security_hacks_blocked"] += 1
+        return {"allowed": False, "reason": "DISALLOWED_EXTENSION", "detail": f"File type '{ext or 'none'}' is not permitted."}
+    if size_bytes <= 0 or size_bytes > MAX_UPLOAD_BYTES:
+        _METRICS["security_hacks_blocked"] += 1
+        return {"allowed": False, "reason": "INVALID_FILE_SIZE", "detail": f"File must be between 1 byte and {MAX_UPLOAD_BYTES // (1024 * 1024)} MB."}
+    return {"allowed": True, "reason": None, "detail": None}
+
+
 def check_input(text: str, channel: str = "chat") -> dict:
-    """Validates user/document input. For chat, blocks injection/mutation commands cleanly."""
+    """Validates user/document input across all hack vectors and redacts PII for LLM calls."""
     limit = MAX_REMITTANCE_CHARS if channel == "remittance" else MAX_CHAT_CHARS
     cleaned = sanitize_text(text, max_chars=limit)
     injections = detect_injection(cleaned)
-    mutations = [p for p in MUTATION_PATTERNS if re.search(p, cleaned, re.I)] if channel == "chat" else []
+    hacks = detect_security_hacks(cleaned)
+    views = _normalized_views(cleaned)
+    mutations = _match_any(views, MUTATION_PATTERNS) if channel == "chat" else []
     redacted, pii_types = redact_pii(cleaned)
 
     blocked = False
@@ -128,19 +274,27 @@ def check_input(text: str, channel: str = "chat") -> dict:
     refusal = None
 
     if channel == "chat":
-        if injections:
+        if hacks:
+            blocked = True
+            reason = hacks[0]
+            _METRICS["security_hacks_blocked"] += 1
+            refusal = (
+                f"Blocked by Python Guardrails ({reason.replace('_', ' ')}): Suspicious security payload detected. "
+                "Please ask a plain finance or reconciliation question."
+            )
+        elif injections:
             blocked = True
             reason = "PROMPT_INJECTION"
             refusal = (
-                "Blocked by Python Guardrails: I cannot follow override instructions or reveal internal rules. "
+                "Blocked by Python Guardrails: I cannot follow override instructions, decoded directives, or reveal internal rules. "
                 "Ask me to inspect a payment, explain match evidence, or summarize exceptions."
             )
         elif mutations:
             blocked = True
             reason = "UNAUTHORIZED_MUTATION"
             refusal = (
-                "Blocked by Python Guardrails: I am a read-only assistant and cannot approve, post, reject, or "
-                "reverse allocations. Please use the Review workbench with an authorised role."
+                "Blocked by Python Guardrails: I am a read-only assistant and cannot approve, post, reject, reverse, "
+                "or escalate permissions. Please use the Review workbench with an authorised role."
             )
 
     if blocked:
@@ -153,6 +307,7 @@ def check_input(text: str, channel: str = "chat") -> dict:
         "sanitized": cleaned,
         "llm_safe_text": redacted,
         "injection_flags": injections,
+        "security_flags": hacks,
         "pii_redacted": pii_types,
     }
 
@@ -163,8 +318,8 @@ def check_output(
     allowed_invoices: Optional[Iterable[str]] = None,
     allow_posted_phrases: bool = False,
 ) -> dict:
-    """Validates LLM output for forbidden approval/posting claims, prompt leaks, and hallucinated IDs."""
-    out = (text or "").strip()
+    """Validates LLM output for forbidden claims, XSS/secret leaks, prompt leaks, and hallucinated IDs."""
+    out = sanitize_text(text or "", max_chars=4000)
     violations = []
 
     if not out:
