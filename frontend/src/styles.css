@@ -152,6 +152,7 @@ button { cursor: pointer; }
 }
 
 .top-actions { justify-self: end; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-bottom: 12px; }
+.top-user-bar { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
 
 /* Action Notification Center */
 .notif-root { position: relative; z-index: 31; }
@@ -1576,18 +1577,21 @@ button { cursor: pointer; }
     padding: 10px 10px calc(12px + env(safe-area-inset-bottom, 0px));
   }
 
-  /* Sleek single-row mobile top bar */
+  /* Sleek mobile top bar: Row 1 = FIN SYNC + [Bell, Role], Row 2 (if active) = full-width Run matching */
   .top-heading {
-    grid-template-columns: auto 1fr;
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-items: stretch;
+    justify-content: space-between;
+    row-gap: 10px;
+    column-gap: 8px;
     text-align: left;
-    gap: 10px;
     margin-bottom: 10px;
     padding-bottom: 10px;
     border-bottom: 1px solid rgba(191, 211, 223, .75);
   }
   .top-title {
+    order: 1;
     padding-bottom: 0;
     gap: 8px;
   }
@@ -1598,10 +1602,20 @@ button { cursor: pointer; }
   .nav-pills { display: none; }
 
   .top-actions {
-    justify-self: end;
-    padding-bottom: 0;
+    display: contents;
+  }
+  .top-user-bar {
+    order: 2;
     gap: 6px;
-    justify-content: flex-end;
+  }
+  .run-match-btn {
+    order: 3;
+    flex: 0 0 100%;
+    width: 100%;
+    justify-content: center;
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 12.5px;
   }
   .notif-btn { width: 32px; height: 32px; }
   .notif-menu {

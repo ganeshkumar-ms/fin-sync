@@ -137,21 +137,23 @@ export default function App() {
         </nav>
 
         <div className="top-actions">
-          <NotificationCenter
-            payments={payments}
-            health={health}
-            roleValue={roleValue}
-            onOpenPayment={(id) => setModalPaymentId(id)}
-            onGoTab={(next) => {
-              setTab(next);
-              setModalPaymentId(null);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            onRunMatching={runMatching}
-          />
-          <RoleSwitcher value={roleValue} onChange={changeRole} />
+          <div className="top-user-bar">
+            <NotificationCenter
+              payments={payments}
+              health={health}
+              roleValue={roleValue}
+              onOpenPayment={(id) => setModalPaymentId(id)}
+              onGoTab={(next) => {
+                setTab(next);
+                setModalPaymentId(null);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onRunMatching={runMatching}
+            />
+            <RoleSwitcher value={roleValue} onChange={changeRole} />
+          </div>
           {pendingMatch > 0 && (
-            <button className="btn primary" disabled={matching} onClick={runMatching}>
+            <button className="btn primary run-match-btn" disabled={matching} onClick={runMatching}>
               {matching ? 'Matching…' : `Run matching (${pendingMatch})`}
             </button>
           )}
