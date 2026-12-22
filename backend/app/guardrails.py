@@ -421,9 +421,16 @@ def check_input(text: str, channel: str = "chat") -> dict:
 
 
 _AMOUNT_MENTION = re.compile(
-    r"(?:₹|€|£|\$|\b(?:INR|USD|EUR|GBP|AED|SGD|AUD|CAD|Rs\.?)\s*)(\d{1,3}(?:,\d{2,3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)",
-    re.I,
+    r"(?:[₹€£$¥]|Rs\.?\s*|\b[A-Z]{3}\s+)(\d{1,3}(?:,\d{2,3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)"
 )
+
+
+def _entity_prefix_pattern(ids: Iterable[str], fallback: str) -> re.Pattern:
+    prefixes = {m.group(1).upper() for i in ids if (m := re.match(r"^([A-Za-z]+)-", str(i or "")))}
+    if not prefixes:
+        prefixes = {fallback}
+    joined = "|".join(re.escape(p) for p in sorted(prefixes))
+    return re.compile(rf"\b(?:{joined})-\d+\b", re.I)
 
 
 def check_output(
@@ -450,12 +457,14 @@ def check_output(
     hallucinated = []
     if allowed_payments is not None:
         valid_p = {p.upper() for p in allowed_payments}
-        for pid in set(re.findall(r"\bPAY-\d+\b", out, re.I)):
+        p_pat = _entity_prefix_pattern(valid_p, "PAY")
+        for pid in set(p_pat.findall(out)):
             if pid.upper() not in valid_p:
                 hallucinated.append(pid.upper())
     if allowed_invoices is not None:
         valid_i = {i.upper() for i in allowed_invoices}
-        for iid in set(re.findall(r"\bINV-\d+\b", out, re.I)):
+        i_pat = _entity_prefix_pattern(valid_i, "INV")
+        for iid in set(i_pat.findall(out)):
             if iid.upper() not in valid_i:
                 hallucinated.append(iid.upper())
 

@@ -12,7 +12,7 @@ export default function CreateInvoiceModal({ open, defaultCurrency, roleValue, o
     customer_id: '',
     customer_name: '',
     original_amount: '',
-    currency: defaultCurrency || 'INR',
+    currency: defaultCurrency || '',
     issue_date: todayIso(),
     due_date: plus30Iso(),
     virtual_account: '',
@@ -25,7 +25,7 @@ export default function CreateInvoiceModal({ open, defaultCurrency, roleValue, o
         customer_id: '',
         customer_name: '',
         original_amount: '',
-        currency: defaultCurrency || 'INR',
+        currency: defaultCurrency || '',
         issue_date: todayIso(),
         due_date: plus30Iso(),
         virtual_account: '',
@@ -63,7 +63,7 @@ export default function CreateInvoiceModal({ open, defaultCurrency, roleValue, o
               required
               value={form.invoice_id}
               onChange={(e) => setForm({ ...form, invoice_id: e.target.value })}
-              placeholder="e.g. INV-2050"
+              placeholder="Enter invoice ID"
             />
           </label>
           <label>
@@ -72,7 +72,7 @@ export default function CreateInvoiceModal({ open, defaultCurrency, roleValue, o
               required
               value={form.customer_id}
               onChange={(e) => setForm({ ...form, customer_id: e.target.value })}
-              placeholder="e.g. CUS-RAJ"
+              placeholder="Enter customer ID"
             />
           </label>
           <label className="inv-span-2">
@@ -81,7 +81,7 @@ export default function CreateInvoiceModal({ open, defaultCurrency, roleValue, o
               required
               value={form.customer_name}
               onChange={(e) => setForm({ ...form, customer_name: e.target.value })}
-              placeholder="e.g. Raj Traders"
+              placeholder="Enter customer name"
             />
           </label>
           <label>
@@ -93,7 +93,7 @@ export default function CreateInvoiceModal({ open, defaultCurrency, roleValue, o
               min="0.01"
               value={form.original_amount}
               onChange={(e) => setForm({ ...form, original_amount: e.target.value })}
-              placeholder="25000"
+              placeholder="0.00"
             />
           </label>
           <label>
@@ -103,7 +103,7 @@ export default function CreateInvoiceModal({ open, defaultCurrency, roleValue, o
               maxLength={3}
               value={form.currency}
               onChange={(e) => setForm({ ...form, currency: e.target.value.toUpperCase() })}
-              placeholder="INR"
+              placeholder="ISO code"
             />
           </label>
           <label>
@@ -129,7 +129,7 @@ export default function CreateInvoiceModal({ open, defaultCurrency, roleValue, o
             <input
               value={form.virtual_account}
               onChange={(e) => setForm({ ...form, virtual_account: e.target.value })}
-              placeholder="e.g. VA-RAJ-001"
+              placeholder="Optional virtual account"
             />
           </label>
         </div>

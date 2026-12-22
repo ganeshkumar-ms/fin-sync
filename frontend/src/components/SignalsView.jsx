@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { currencySymbol, fmtCompact, fmtMoney } from '../api';
-import { ChevronIcon, DownloadIcon, PlusIcon } from './Icons.jsx';
+import { ChevronIcon, DownloadIcon, PlusIcon, UploadIcon } from './Icons.jsx';
 
 const STATUS_LABEL = {
   SUGGESTED: 'MATCH SUGGESTED',
@@ -94,7 +94,7 @@ export default function SignalsView({ payments, summary, loading = false, apiErr
           </p>
           <div className="hero-cta-row">
             <button className="btn primary" onClick={onOpenUpload}>
-              <PlusIcon /> Import data
+              <UploadIcon /> Import data
             </button>
             <button className="btn ice" onClick={onNewInvoice}>
               <PlusIcon /> Create invoice
@@ -141,6 +141,7 @@ export default function SignalsView({ payments, summary, loading = false, apiErr
           </div>
           <div className="wb-tools">
             <input
+              className="wb-search"
               value={q}
               onChange={(e) => {
                 setQ(e.target.value);
@@ -149,26 +150,28 @@ export default function SignalsView({ payments, summary, loading = false, apiErr
               placeholder="Find payer, payment or invoice…"
               aria-label="Search payment signals"
             />
-            <select
-              value={status}
-              onChange={(e) => {
-                setStatus(e.target.value);
-                setShowAll(false);
-              }}
-              aria-label="Filter payment signals"
-            >
-              <option value="all">All signals ({payments.length})</option>
-              <option value="NEEDS_REVIEW">Human review</option>
-              <option value="SUGGESTED">Suggested</option>
-              <option value="UNMATCHED">Unmatched</option>
-              <option value="APPROVED">Approved</option>
-              <option value="POSTED">Posted</option>
-              <option value="DUPLICATE">Duplicate blocked</option>
-              <option value="RECEIVED">Pending match</option>
-            </select>
-            <button className="wb-btn" onClick={exportCsv} disabled={filtered.length === 0}>
-              <DownloadIcon /> {isFiltered ? `Export CSV (${filtered.length})` : 'Export CSV'}
-            </button>
+            <div className="wb-filter-export">
+              <select
+                value={status}
+                onChange={(e) => {
+                  setStatus(e.target.value);
+                  setShowAll(false);
+                }}
+                aria-label="Filter payment signals"
+              >
+                <option value="all">All signals ({payments.length})</option>
+                <option value="NEEDS_REVIEW">Human review</option>
+                <option value="SUGGESTED">Suggested</option>
+                <option value="UNMATCHED">Unmatched</option>
+                <option value="APPROVED">Approved</option>
+                <option value="POSTED">Posted</option>
+                <option value="DUPLICATE">Duplicate blocked</option>
+                <option value="RECEIVED">Pending match</option>
+              </select>
+              <button className="wb-btn" onClick={exportCsv} disabled={filtered.length === 0}>
+                <DownloadIcon /> {isFiltered ? `Export CSV (${filtered.length})` : 'Export CSV'}
+              </button>
+            </div>
           </div>
         </div>
 

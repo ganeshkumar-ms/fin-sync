@@ -683,26 +683,31 @@ button { cursor: pointer; }
   color: #f3f7fc;
 }
 .wb-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wb-filter-export { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
 .wb-tools input, .wb-tools select {
   background: var(--navy-3);
   border: 1px solid #4d6480;
   color: #eef5fb;
-  padding: 8px 11px;
+  height: 36px;
+  padding: 0 11px;
   border-radius: 8px;
   font-size: 12px;
   outline: none;
+  box-sizing: border-box;
 }
 .wb-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  height: 36px;
   border: 1px solid #4d6480;
   background: rgba(255, 255, 255, .06);
   color: #eef5fb;
-  padding: 8px 12px;
+  padding: 0 12px;
   border-radius: 8px;
   font-size: 12px;
   font-weight: 600;
+  box-sizing: border-box;
   transition: .18s;
 }
 .wb-btn:hover {
@@ -1272,6 +1277,7 @@ button { cursor: pointer; }
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
 }
 .inv-form label span {
   font-family: var(--font-mono);
@@ -1282,6 +1288,9 @@ button { cursor: pointer; }
 }
 .inv-form input {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   background: #ffffff;
   border: 1px solid #b8cedb;
   border-radius: 8px;
@@ -1289,6 +1298,14 @@ button { cursor: pointer; }
   font-size: 13px;
   color: var(--navy);
   outline: none;
+}
+.inv-form input[type="date"] {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  -webkit-appearance: none;
+  appearance: none;
 }
 .inv-form input:focus { border-color: var(--navy); }
 .inv-span-2 { grid-column: 1 / -1; }
@@ -1954,23 +1971,36 @@ button { cursor: pointer; }
   .wb-tools {
     width: 100%;
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px;
   }
-  .wb-tools input:first-child:nth-last-child(3) {
+  .wb-tools .wb-search,
+  .wb-tools .wb-filter-export {
     grid-column: 1 / -1;
+  }
+  .wb-filter-export {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    width: 100%;
+    align-items: stretch;
   }
   .wb-tools .btn,
   .wb-tools .wb-btn {
     justify-content: center;
+    height: 42px;
     min-height: 42px;
     white-space: nowrap;
-    padding: 8px 12px;
+    padding: 0 12px;
+    flex-shrink: 0;
   }
   .wb-tools input,
   .wb-tools select {
     width: 100%;
+    min-width: 0;
+    height: 42px;
     min-height: 42px;
+    padding: 0 11px;
     font-size: 14px;
   }
   .signal-grid {
@@ -2272,6 +2302,7 @@ button { cursor: pointer; }
 
   .inv-form input {
     font-size: 15px;
+    height: 42px;
     min-height: 42px;
   }
   .ice-panel-head {
@@ -2282,6 +2313,14 @@ button { cursor: pointer; }
 
 @media (max-width: 420px) {
   .inv-form-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wb-filter-export select {
+    font-size: 13px;
+    padding: 0 8px;
+  }
+  .wb-filter-export .wb-btn {
+    font-size: 12px;
+    padding: 0 10px;
   }
 }

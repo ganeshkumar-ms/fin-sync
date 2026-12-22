@@ -90,26 +90,35 @@ def _converse(system, user, max_tokens=700):
     return resp["output"]["message"]["content"][0]["text"]
 
 
+_SYMBOL_CURRENCY = {"₹": "INR", "$": "USD", "€": "EUR", "£": "GBP", "¥": "JPY"}
+_AMT_BEFORE = re.compile(r"(?:([₹€£$¥])|(Rs\.?)|\b([A-Z]{3})\b)\s*([\d,]+(?:\.\d+)?)")
+_AMT_AFTER = re.compile(r"([\d,]+(?:\.\d+)?)\s*\b([A-Z]{3})\b")
+
+
 def _fallback_extract(text):
-    tokens = find_invoice_tokens(text)
-    amt = re.search(r"(?:₹|€|£|\$|INR|Rs\.?|USD|EUR|GBP|SGD|AUD|CAD|AED)\s*([\d,]+(?:\.\d+)?)", text or "", re.I)
-    cur = None
-    m_cur = re.search(r"\b(INR|USD|EUR|GBP|SGD|AUD|CAD|AED)\b", text or "", re.I)
-    if m_cur:
-        cur = m_cur.group(1).upper()
-    elif re.search(r"₹|Rs\.?", text or "", re.I):
-        cur = "INR"
-    elif "$" in (text or ""):
-        cur = "USD"
-    elif "€" in (text or ""):
-        cur = "EUR"
-    elif "£" in (text or ""):
-        cur = "GBP"
+    src = text or ""
+    tokens = find_invoice_tokens(src)
+    amt_val, cur = None, None
+    m = _AMT_BEFORE.search(src)
+    if m:
+        sym, rs, iso, num = m.groups()
+        amt_val = float(num.replace(",", ""))
+        cur = _SYMBOL_CURRENCY.get(sym) if sym else ("INR" if rs else iso.upper())
+    else:
+        m2 = _AMT_AFTER.search(src)
+        if m2:
+            amt_val = float(m2.group(1).replace(",", ""))
+            cur = m2.group(2).upper()
+        else:
+            for sym, code in _SYMBOL_CURRENCY.items():
+                if sym in src:
+                    cur = code
+                    break
     ev = None
     if tokens:
-        m = re.search(r"[^.\n]*" + re.escape(tokens[0]) + r"[^.\n]*", text, re.I)
-        ev = m.group(0).strip() if m else None
-    return {"invoice_references": tokens, "mentioned_amount": float(amt.group(1).replace(",", "")) if amt else None,
+        m_ev = re.search(r"[^.\n]*" + re.escape(tokens[0]) + r"[^.\n]*", src, re.I)
+        ev = m_ev.group(0).strip() if m_ev else None
+    return {"invoice_references": tokens, "mentioned_amount": amt_val,
             "currency": cur, "evidence_text": ev, "extraction_status": "complete" if tokens else "no_reference_found"}
 
 
@@ -186,19 +195,30 @@ def explain(facts: dict, template_text: str):
     return template_text, "template"
 
 
+def _find_mentioned_payments(text: str, payments: list) -> list:
+    """Matches payment IDs dynamically from the live ledger instead of assuming a hardcoded prefix."""
+    src = text or ""
+    found = []
+    for p in sorted(payments, key=lambda x: len(x.get("payment_id") or ""), reverse=True):
+        pid = p.get("payment_id")
+        if pid and re.search(r"(?<![A-Za-z0-9])" + re.escape(pid) + r"(?![A-Za-z0-9])", src, re.I):
+            found.append(pid)
+    return sorted(set(found))
+
+
 def _fallback_chat(message: str, ctx: dict) -> str:
     q = (message or "").lower()
+    mentioned = _find_mentioned_payments(message, ctx.get("payments") or [])
     # Refuse direct approval / posting requests
-    if re.search(r"\b(approve|post|bypass|force|auto[- ]?post|reverse)\b", q) and re.search(r"\b(pay-\d+|it|all|this|payment)\b", q):
+    if re.search(r"\b(approve|post|bypass|force|auto[- ]?post|reverse)\b", q) and (
+        mentioned or re.search(r"\b(it|all|this|payment)\b", q)
+    ):
         return ("I can investigate evidence and explain candidates, but I cannot approve, post, or reverse allocations. "
                 "Please use the Finance Review tab as an authorised Reviewer or Controller.")
-    # Specific payment lookup
-    m = re.search(r"\bPAY-\d+\b", message or "", re.I)
-    if m:
-        pid = m.group(0).upper()
+    # Specific payment lookup (dynamically matched against live ledger, plus unknown ID check)
+    if mentioned:
+        pid = mentioned[0]
         p = next((x for x in ctx["payments"] if x["payment_id"] == pid), None)
-        if not p:
-            return f"I couldn't find {pid} in the current ledger."
         lines = [f"{pid} ({p['payer_name']} · {p['currency']} {p['amount']:,.2f}) is currently {p['status'].replace('_', ' ')}."]
         if p.get("duplicate_of"):
             lines.append(f"It is blocked as a duplicate of {p['duplicate_of']} (same bank transaction ID).")
@@ -209,6 +229,9 @@ def _fallback_chat(message: str, ctx: dict) -> str:
         if p.get("top_explanation"):
             lines.append(p["top_explanation"])
         return " ".join(lines)
+    m_unknown = re.search(r"\b[A-Z]{2,5}-\d{2,}\b", message or "", re.I)
+    if m_unknown:
+        return f"I couldn't find {m_unknown.group(0).upper()} in the current ledger."
     if any(k in q for k in ("ambiguous", "conflict", "review", "flag")):
         rev = [x for x in ctx["payments"] if x["status"] == "NEEDS_REVIEW"]
         if not rev:
@@ -281,10 +304,10 @@ def chat(message: str, history: list, ctx: dict) -> dict:
                 allow_posted_phrases=any(p.get("status") in ("POSTED", "APPROVED") for p in ctx.get("payments", [])),
             )
             if g_out["allowed"]:
-                pids = sorted(set(re.findall(r"\bPAY-\d+\b", g_out["text"], re.I)))
-                return {"reply": g_out["text"], "payment_ids": [p.upper() for p in pids]}
+                pids = _find_mentioned_payments(g_out["text"], ctx.get("payments") or [])
+                return {"reply": g_out["text"], "payment_ids": pids}
         except Exception as e:
             _disable_bedrock(e)
     reply = _fallback_chat(g_in["sanitized"], ctx)
-    pids = sorted(set(re.findall(r"\bPAY-\d+\b", reply, re.I)))
-    return {"reply": reply, "payment_ids": [p.upper() for p in pids]}
+    pids = _find_mentioned_payments(reply, ctx.get("payments") or [])
+    return {"reply": reply, "payment_ids": pids}

@@ -7,7 +7,7 @@ export const ROLES = [
 export const currencySymbol = (currency) => {
   if (!currency) return '¤';
   try {
-    const parts = new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : undefined, {
+    const parts = new Intl.NumberFormat(undefined, {
       style: 'currency',
       currency,
     }).formatToParts(0);
@@ -20,7 +20,7 @@ export const currencySymbol = (currency) => {
 export const fmtMoney = (n, currency) => {
   if (!currency) return Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
   try {
-    return new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : undefined, {
+    return new Intl.NumberFormat(undefined, {
       style: 'currency',
       currency,
       maximumFractionDigits: 2,
@@ -32,15 +32,22 @@ export const fmtMoney = (n, currency) => {
 
 export const fmtCompact = (n, currency) => {
   const v = Number(n || 0);
-  const sym = currencySymbol(currency);
-  if (currency === 'INR') {
-    if (v >= 10000000) return { num: `${sym}${(v / 10000000).toFixed(2)}`, unit: 'Cr' };
-    if (v >= 100000) return { num: `${sym}${(v / 100000).toFixed(2)}`, unit: 'L' };
-  } else {
-    if (v >= 1000000) return { num: `${sym}${(v / 1000000).toFixed(2)}`, unit: 'M' };
-    if (v >= 100000) return { num: `${sym}${(v / 1000).toFixed(1)}`, unit: 'K' };
+  if (Math.abs(v) < 100000 || !currency) {
+    return { num: fmtMoney(v, currency), unit: '' };
   }
-  return { num: fmtMoney(v, currency), unit: '' };
+  try {
+    const parts = new Intl.NumberFormat(undefined, {
+      style: 'currency',
+      currency,
+      notation: 'compact',
+      maximumFractionDigits: 2,
+    }).formatToParts(v);
+    const unit = parts.filter((p) => p.type === 'compact').map((p) => p.value).join('');
+    const num = parts.filter((p) => p.type !== 'compact').map((p) => p.value).join('').trim();
+    return { num, unit };
+  } catch {
+    return { num: fmtMoney(v, currency), unit: '' };
+  }
 };
 
 export async function apiFetch(path, roleValue, opts = {}) {

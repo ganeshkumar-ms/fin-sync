@@ -108,7 +108,7 @@ export default function AuditView({ roleValue, onSelectPayment, notify }) {
               </thead>
               <tbody>
                 {visible.map((e) => {
-                  const isPay = /^PAY-/i.test(e.entity_id || '');
+                  const isPay = (e.entity_type || '').toLowerCase() === 'payment';
                   return (
                     <tr
                       key={e.event_id}
@@ -206,7 +206,7 @@ export default function AuditView({ roleValue, onSelectPayment, notify }) {
                 </>
               )}
 
-              {/^PAY-/i.test(selectedEvent.entity_id || '') && (
+              {(selectedEvent.entity_type || '').toLowerCase() === 'payment' && (
                 <div className="btn-row" style={{ marginTop: 16 }}>
                   <button
                     className="btn primary"
