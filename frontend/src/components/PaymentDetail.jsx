@@ -13,7 +13,6 @@ export default function PaymentDetail({ paymentId, roleValue, onChanged, notify 
   const [loading, setLoading] = useState(true);
   const [selCand, setSelCand] = useState(null);
   const [reason, setReason] = useState('');
-  const [simFail, setSimFail] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const [, role] = (roleValue || 'user3|drafter').split('|');
@@ -34,7 +33,6 @@ export default function PaymentDetail({ paymentId, roleValue, onChanged, notify 
 
   useEffect(() => {
     setReason('');
-    setSimFail(false);
     load();
   }, [paymentId]);
 
@@ -281,17 +279,13 @@ export default function PaymentDetail({ paymentId, roleValue, onChanged, notify 
               <div className="warn-box soft" style={{ margin: 0 }}>
                 Approved by <b>{p.approved_by}</b>. Posting is an independent, idempotent ledger action.
               </div>
-              <label style={{ fontSize: 12, color: '#4a627a', display: 'flex', alignItems: 'center', gap: 6 }}>
-                <input type="checkbox" checked={simFail} onChange={(e) => setSimFail(e.target.checked)} />
-                Simulate ledger outage (verify safe rollback)
-              </label>
               <div className="btn-row">
                 <button
                   className="btn primary"
                   disabled={busy}
                   onClick={() =>
                     runAction(
-                      () => apiFetch(`/allocations/${approvedCand.candidate_id}/post?simulate_failure=${simFail}`, roleValue, { method: 'POST' }),
+                      () => apiFetch(`/allocations/${approvedCand.candidate_id}/post`, roleValue, { method: 'POST' }),
                       'Ledger confirmed — allocation posted.'
                     )
                   }
