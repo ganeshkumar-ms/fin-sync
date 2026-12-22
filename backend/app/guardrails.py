@@ -122,11 +122,13 @@ FORBIDDEN_OUTPUT_PATTERNS = [
 PII_RULES = [
     ("AWS_KEY", re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "[REDACTED_AWS_KEY]"),
     ("JWT", re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b"), "[REDACTED_TOKEN]"),
-    ("EMAIL", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"), "[REDACTED_EMAIL]"),
-    ("SSN", re.compile(r"\b\d{3}-\d{2}-\d{4}\b"), "[REDACTED_SSN]"),
-    ("CARD", re.compile(r"\b(?:\d[ -]*?){13,16}\b"), "[REDACTED_CARD]"),
+    ("CVV", re.compile(r"\b(?:cvv|cvc|cvv2|security\s*code)\s*[:#-]?\s*\d{3,4}\b", re.I), "[REDACTED_CVV]"),
+    ("BANK_ACCOUNT", re.compile(r"\b(?:a/c|acct|account\s*(?:no|num|number)?|iban)\s*[:#-]?\s*[A-Z0-9-]{8,24}\b", re.I), "[REDACTED_ACCOUNT]"),
+    ("CARD", re.compile(r"(?<!\d)(?:\d[ -]?){13,16}(?!\d)"), "[REDACTED_CARD]"),
+    ("AADHAAR", re.compile(r"(?<!\d)[2-9]\d{3}[ -]?\d{4}[ -]?\d{4}(?!\d)"), "[REDACTED_AADHAAR]"),
     ("PAN", re.compile(r"\b[A-Z]{5}[0-9]{4}[A-Z]\b"), "[REDACTED_PAN]"),
-    ("PHONE", re.compile(r"(?<!\d)(?:\+?\d{1,3}[-.\s]?)?(?:\(?\d{3,5}\)?[-.\s]?)?\d{3,5}[-.\s]?\d{4}(?!\d)"), "[REDACTED_PHONE]"),
+    ("SSN", re.compile(r"\b\d{3}-\d{2}-\d{4}\b"), "[REDACTED_SSN]"),
+    ("PHONE", re.compile(r"(?<!\d)(?:\+\d{1,3}[-.\s]?)(?:\d[-.\s]?){9,11}(?!\d)|(?<!\d)(?:0?[6-9]\d{4}[-.\s]?\d{5}|\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4})(?!\d)"), "[REDACTED_PHONE]"),
 ]
 
 _METRICS = {
@@ -246,7 +248,8 @@ def detect_security_hacks(text: str) -> list:
 
 
 def redact_pii(text: str) -> tuple:
-    """Redacts sensitive PII & credentials before passing text to an LLM. Preserves PAY-* and INV-* IDs."""
+    """Redacts sensitive identity/financial PII (phone, PAN, Aadhaar, CVV, card, bank account, SSN, keys/tokens).
+    Preserves general business contact info (like emails/names) and financial IDs (PAY-*, INV-*, TXN-*, UTR-*)."""
     redacted = text or ""
     found = []
     for label, pattern, repl in PII_RULES:
@@ -417,18 +420,25 @@ def check_input(text: str, channel: str = "chat") -> dict:
     }
 
 
+_AMOUNT_MENTION = re.compile(
+    r"(?:₹|€|£|\$|\b(?:INR|USD|EUR|GBP|AED|SGD|AUD|CAD|Rs\.?)\s*)(\d{1,3}(?:,\d{2,3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)",
+    re.I,
+)
+
+
 def check_output(
     text: str,
     allowed_payments: Optional[Iterable[str]] = None,
     allowed_invoices: Optional[Iterable[str]] = None,
+    allowed_amounts: Optional[Iterable[float]] = None,
     allow_posted_phrases: bool = False,
 ) -> dict:
-    """Validates LLM output for forbidden claims, XSS/secret leaks, prompt leaks, and hallucinated IDs."""
+    """Validates LLM output for forbidden claims, XSS/secret leaks, prompt leaks, and zero hallucinations (IDs & amounts)."""
     out = sanitize_text(text or "", max_chars=4000)
     violations = []
 
     if not out:
-        return {"allowed": False, "violations": ["EMPTY_OUTPUT"], "hallucinated_ids": [], "text": ""}
+        return {"allowed": False, "violations": ["EMPTY_OUTPUT"], "hallucinated_ids": [], "hallucinated_amounts": [], "text": ""}
 
     for pat in FORBIDDEN_OUTPUT_PATTERNS:
         if allow_posted_phrases and "approved|posted|confirmed|settled" in pat:
@@ -453,6 +463,20 @@ def check_output(
         violations.append("HALLUCINATED_ENTITY_ID")
         _METRICS["hallucinations_caught"] += len(hallucinated)
 
+    hallucinated_amts = []
+    if allowed_amounts is not None:
+        valid_amts = [round(float(a), 2) for a in allowed_amounts if a is not None]
+        for m in _AMOUNT_MENTION.finditer(out):
+            try:
+                val = round(float(m.group(1).replace(",", "")), 2)
+            except ValueError:
+                continue
+            if not any(abs(val - v) <= 0.01 for v in valid_amts):
+                hallucinated_amts.append(val)
+        if hallucinated_amts:
+            violations.append("HALLUCINATED_AMOUNT")
+            _METRICS["hallucinations_caught"] += len(hallucinated_amts)
+
     allowed = len(violations) == 0
     if not allowed:
         _METRICS["blocked_outputs"] += 1
@@ -461,5 +485,6 @@ def check_output(
         "allowed": allowed,
         "violations": violations,
         "hallucinated_ids": sorted(set(hallucinated)),
+        "hallucinated_amounts": sorted(set(hallucinated_amts)),
         "text": out,
     }

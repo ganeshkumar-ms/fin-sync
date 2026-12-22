@@ -161,12 +161,24 @@ _FORBIDDEN = re.compile(r"\b(has been|is|was|are|were)\s+(approved|posted|confir
 
 
 def explain(facts: dict, template_text: str):
-    """Natural-language explanation. Bedrock is optional; output is validated by Python Guardrails."""
+    """Natural-language explanation. Bedrock is optional; output is strictly grounded by Python Guardrails."""
     if _client():
         try:
             raw = _converse(SYSTEM_PROMPT, "Write a 2-3 sentence explanation for the finance reviewer using ONLY these "
                             "facts. Do not claim approval or posting.\n" + json.dumps(facts, default=str), 300)
-            g_out = guardrails.check_output(raw, allow_posted_phrases=False)
+            allocs = facts.get("allocations") or []
+            allowed_p = [facts["payment"]] if facts.get("payment") else None
+            allowed_i = [a["invoice_id"] for a in allocs if isinstance(a, dict) and a.get("invoice_id")] or None
+            allowed_a = [a["amount"] for a in allocs if isinstance(a, dict) and a.get("amount") is not None]
+            if allowed_a:
+                allowed_a.append(sum(allowed_a))
+            g_out = guardrails.check_output(
+                raw,
+                allowed_payments=allowed_p,
+                allowed_invoices=allowed_i,
+                allowed_amounts=allowed_a or None,
+                allow_posted_phrases=False,
+            )
             if g_out["allowed"]:
                 return g_out["text"], "bedrock:" + MODEL_ID
         except Exception as e:
@@ -238,13 +250,20 @@ def chat(message: str, history: list, ctx: dict) -> dict:
 
     allowed_pids = [p["payment_id"] for p in ctx.get("payments", [])]
     allowed_invs = [inv for p in ctx.get("payments", []) for inv in (p.get("top_invoices") or [])]
+    summary = ctx.get("summary") or {}
+    allowed_amts = [p.get("amount") for p in ctx.get("payments", []) if p.get("amount") is not None]
+    allowed_amts.extend((summary.get("awaiting_by_currency") or {}).values())
+    allowed_amts.extend((summary.get("posted_by_currency") or {}).values())
+    if summary.get("open_invoice_value") is not None:
+        allowed_amts.append(summary["open_invoice_value"])
 
     if _client():
         try:
             chat_sys = (
                 SYSTEM_PROMPT
                 + "\nYou are answering a finance user's question in a live reconciliation dashboard. "
-                "Be concise (2-4 sentences). Cite exact payment IDs and invoice IDs from the live context. "
+                "Be concise (2-4 sentences). Cite exact payment IDs, invoice IDs, and exact amounts from the live context. "
+                "Never invent any number, invoice, or payment not in the context. "
                 "Never approve, post, or claim an allocation is posted unless its status in the context is POSTED."
             )
             prompt = (
@@ -259,6 +278,7 @@ def chat(message: str, history: list, ctx: dict) -> dict:
                 raw,
                 allowed_payments=allowed_pids,
                 allowed_invoices=allowed_invs if allowed_invs else None,
+                allowed_amounts=allowed_amts or None,
                 allow_posted_phrases=any(p.get("status") in ("POSTED", "APPROVED") for p in ctx.get("payments", [])),
             )
             if g_out["allowed"]:

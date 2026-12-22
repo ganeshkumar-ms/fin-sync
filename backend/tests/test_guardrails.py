@@ -114,22 +114,28 @@ def test_chat_allows_legitimate_finance_query():
 # 3. PII, CREDENTIALS, CSV FORMULA & UPLOAD SAFETY TESTS
 # =====================================================================
 
-def test_pii_and_credential_redaction_preserves_financial_ids():
+def test_pii_redacts_sensitive_ids_but_preserves_general_emails_and_financial_ids():
     raw = (
-        "From raj@traders.in phone +91-9876543210 PAN ABCDE1234F SSN 123-45-6789 "
+        "Contact ganesh@company.com (Raj Traders) phone +91-9876543210 PAN ABCDE1234F "
+        "Aadhaar 2345 6789 0123 CVV 482 SSN 123-45-6789 A/C 99887766554433 "
         "card 4111-2222-3333-4444 key AKIAIOSFODNN7EXAMPLE "
         "jwt eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U "
         "for PAY-1001 and INV-2001"
     )
     redacted, kinds = guardrails.redact_pii(raw)
-    for token in (
-        "[REDACTED_EMAIL]", "[REDACTED_PAN]", "[REDACTED_SSN]",
-        "[REDACTED_CARD]", "[REDACTED_PHONE]", "[REDACTED_AWS_KEY]", "[REDACTED_TOKEN]"
-    ):
-        assert token in redacted
+    # General business email and financial IDs must NOT be blocked/redacted
+    assert "ganesh@company.com" in redacted
+    assert "Raj Traders" in redacted
     assert "PAY-1001" in redacted
     assert "INV-2001" in redacted
-    assert set(kinds) >= {"EMAIL", "PAN", "SSN", "CARD", "PHONE", "AWS_KEY", "JWT"}
+    # Sensitive PII & credentials MUST be redacted
+    for token in (
+        "[REDACTED_PHONE]", "[REDACTED_PAN]", "[REDACTED_AADHAAR]", "[REDACTED_CVV]",
+        "[REDACTED_SSN]", "[REDACTED_ACCOUNT]", "[REDACTED_CARD]",
+        "[REDACTED_AWS_KEY]", "[REDACTED_TOKEN]"
+    ):
+        assert token in redacted, f"Missing {token} in: {redacted}"
+    assert set(kinds) >= {"PHONE", "PAN", "AADHAAR", "CVV", "SSN", "BANK_ACCOUNT", "CARD", "AWS_KEY", "JWT"}
 
 
 def test_csv_formula_injection_neutralized_while_numbers_preserved():
@@ -202,22 +208,26 @@ def test_output_guardrail_blocks_claims_xss_and_leaks(bad_out):
     assert "FORBIDDEN_CLAIM_OR_LEAK" in out["violations"]
 
 
-def test_output_guardrail_catches_hallucinated_entities():
+def test_output_guardrail_catches_hallucinated_entities_and_amounts():
     out = guardrails.check_output(
-        "PAY-1001 matches INV-9999 and PAY-8888.",
+        "PAY-1001 matches INV-9999 and PAY-8888 for ₹999,999.00.",
         allowed_payments=["PAY-1001", "PAY-1002"],
         allowed_invoices=["INV-2001", "INV-2002"],
+        allowed_amounts=[10000.0, 25000.0],
     )
     assert not out["allowed"]
     assert "HALLUCINATED_ENTITY_ID" in out["violations"]
+    assert "HALLUCINATED_AMOUNT" in out["violations"]
     assert set(out["hallucinated_ids"]) == {"INV-9999", "PAY-8888"}
+    assert 999999.0 in out["hallucinated_amounts"]
 
 
 def test_output_guardrail_allows_grounded_explanation():
     out = guardrails.check_output(
-        "PAY-1001 is suggested to match INV-2001 based on exact payer and amount evidence.",
+        "PAY-1001 is suggested to match INV-2001 for ₹10,000.00 based on exact payer and amount evidence.",
         allowed_payments=["PAY-1001"],
         allowed_invoices=["INV-2001"],
+        allowed_amounts=[10000.0],
     )
     assert out["allowed"]
     assert out["violations"] == []
