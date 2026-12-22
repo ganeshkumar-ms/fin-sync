@@ -4,21 +4,42 @@ export const ROLES = [
   { value: 'user3|drafter', label: 'User 3 · Drafter' },
 ];
 
-export const fmtMoney = (n, currency = 'INR') => {
+export const currencySymbol = (currency) => {
+  if (!currency) return '¤';
   try {
-    return new Intl.NumberFormat('en-IN', {
+    const parts = new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : undefined, {
       style: 'currency',
-      currency: currency || 'INR',
-      maximumFractionDigits: 2,
-    }).format(Number(n || 0));
+      currency,
+    }).formatToParts(0);
+    return parts.find((p) => p.type === 'currency')?.value || currency;
   } catch {
-    return `${currency || ''} ${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`.trim();
+    return currency;
   }
 };
 
-export const fmtCompact = (n, currency = 'INR') => {
+export const fmtMoney = (n, currency) => {
+  if (!currency) return Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
+  try {
+    return new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : undefined, {
+      style: 'currency',
+      currency,
+      maximumFractionDigits: 2,
+    }).format(Number(n || 0));
+  } catch {
+    return `${currency} ${Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`.trim();
+  }
+};
+
+export const fmtCompact = (n, currency) => {
   const v = Number(n || 0);
-  if (currency === 'INR' && v >= 100000) return { num: `₹${(v / 100000).toFixed(2)}`, unit: 'L' };
+  const sym = currencySymbol(currency);
+  if (currency === 'INR') {
+    if (v >= 10000000) return { num: `${sym}${(v / 10000000).toFixed(2)}`, unit: 'Cr' };
+    if (v >= 100000) return { num: `${sym}${(v / 100000).toFixed(2)}`, unit: 'L' };
+  } else {
+    if (v >= 1000000) return { num: `${sym}${(v / 1000000).toFixed(2)}`, unit: 'M' };
+    if (v >= 100000) return { num: `${sym}${(v / 1000).toFixed(1)}`, unit: 'K' };
+  }
   return { num: fmtMoney(v, currency), unit: '' };
 };
 

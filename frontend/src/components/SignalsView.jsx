@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { fmtCompact, fmtMoney } from '../api';
+import { currencySymbol, fmtCompact, fmtMoney } from '../api';
 import { ChevronIcon, DownloadIcon, PlusIcon } from './Icons.jsx';
 
 const STATUS_LABEL = {
@@ -37,8 +37,10 @@ export default function SignalsView({ payments, summary, onSelect, onOpenUpload,
   const resolved = (counts.POSTED || 0) + (counts.APPROVED || 0) + (counts.DUPLICATE || 0);
   const pct = total ? Math.round((resolved / total) * 100) : 0;
   const curEntries = Object.entries(summary?.awaiting_by_currency || {}).filter(([, v]) => v > 0);
-  const [primaryCur, primaryAmt] = curEntries[0] || ['INR', 0];
+  const fallbackCur = payments[0]?.currency || '';
+  const [primaryCur, primaryAmt] = curEntries[0] || [fallbackCur, 0];
   const primaryDisp = fmtCompact(primaryAmt, primaryCur);
+  const primarySym = currencySymbol(primaryCur);
   const extraCurs = curEntries.slice(1);
   const reviewCount = counts.NEEDS_REVIEW || 0;
   const visible = showAll ? filtered : filtered.slice(0, 6);
@@ -94,7 +96,7 @@ export default function SignalsView({ payments, summary, onSelect, onOpenUpload,
           <div className="orbit-line ol-2" />
           <div className="orbit-line ol-3" />
           <div className="orbit-core">
-            <b>₹</b>
+            <b>{primarySym}</b>
             <small>CASH FLOW</small>
           </div>
           <span className="orbit-pt pt-1">BANK FEED</span>

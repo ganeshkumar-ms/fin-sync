@@ -82,8 +82,6 @@ def summary(conn=Depends(get_conn)):
             "ambiguous": conn.execute("SELECT COUNT(DISTINCT payment_id) n FROM candidates WHERE conflicts LIKE '%AMBIGUOUS%'").fetchone()["n"],
             "awaiting_by_currency": awaiting_by_currency,
             "posted_by_currency": posted_by_currency,
-            "inr_awaiting_review": awaiting_by_currency.get("INR", 0),
-            "usd_awaiting_review": awaiting_by_currency.get("USD", 0),
             "open_invoices": open_inv["n"], "open_invoice_value": open_inv["s"],
             "audit_events": conn.execute("SELECT COUNT(*) n FROM audit_events").fetchone()["n"]}
 
