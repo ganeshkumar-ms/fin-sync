@@ -971,7 +971,11 @@ button { cursor: pointer; }
 }
 .close-btn:hover { background: #c2d7e3; }
 .detail-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   padding: 18px 22px 24px;
   scrollbar-width: thin;
   scrollbar-color: #a8c3d4 transparent;

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { apiFetch } from '../api';
 import { ChevronIcon, RefreshIcon } from './Icons.jsx';
+import SheetModal from './SheetModal.jsx';
 
 export default function ValidationView({ roleValue, onSelectPayment, notify }) {
   const [res, setRes] = useState(null);
@@ -248,21 +249,11 @@ export default function ValidationView({ roleValue, onSelectPayment, notify }) {
       </div>
 
       {selectedScen && (
-        <div
-          className="overlay"
-          onClick={(e) => e.target === e.currentTarget && setSelectedScen(null)}
+        <SheetModal
+          kicker="BENCHMARK SCENARIO"
+          title={selectedScen.payment_id}
+          onClose={() => setSelectedScen(null)}
         >
-          <div className="detail-dialog" role="dialog" aria-modal="true">
-            <div className="detail-head">
-              <div>
-                <small>BENCHMARK SCENARIO</small>
-                <h2>{selectedScen.payment_id}</h2>
-              </div>
-              <button className="close-btn" onClick={() => setSelectedScen(null)} aria-label="Close">
-                ×
-              </button>
-            </div>
-            <div className="detail-scroll">
               <div className="pay-summary">
                 <div className="sc-top">
                   <span className="mono">{selectedScen.category}</span>
@@ -304,9 +295,7 @@ export default function ValidationView({ roleValue, onSelectPayment, notify }) {
                   Inspect {selectedScen.payment_id} ↗
                 </button>
               </div>
-            </div>
-          </div>
-        </div>
+        </SheetModal>
       )}
     </div>
   );

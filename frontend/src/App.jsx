@@ -10,6 +10,7 @@ import ChatWidget from './components/ChatWidget.jsx';
 import RoleSwitcher from './components/RoleSwitcher.jsx';
 import NotificationCenter from './components/NotificationCenter.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
+import SheetModal from './components/SheetModal.jsx';
 import {
   AuditTabIcon,
   ReviewTabIcon,
@@ -50,32 +51,8 @@ export default function App() {
   const [health, setHealth] = useState(null);
   const [modalPaymentId, setModalPaymentId] = useState(null);
   const [uploadOpen, setUploadOpen] = useState(false);
-  const [sheetFull, setSheetFull] = useState(false);
-  const dragY = React.useRef(null);
   const [toast, setToast] = useState(null);
   const [matching, setMatching] = useState(false);
-
-  const closeSheets = () => {
-    setModalPaymentId(null);
-    setUploadOpen(false);
-    setSheetFull(false);
-  };
-
-  const onSheetTouchStart = (e) => {
-    dragY.current = e.touches?.[0]?.clientY ?? null;
-  };
-  const onSheetTouchEnd = (e, onClose) => {
-    if (dragY.current == null) return;
-    const endY = e.changedTouches?.[0]?.clientY ?? dragY.current;
-    const delta = endY - dragY.current;
-    dragY.current = null;
-    if (delta < -40) {
-      setSheetFull(true);
-    } else if (delta > 65) {
-      if (sheetFull) setSheetFull(false);
-      else onClose();
-    }
-  };
 
   const notify = (msg, err = false) => {
     setToast({ msg, err });
@@ -246,73 +223,36 @@ export default function App() {
       </section>
 
       {modalPaymentId && (
-        <div
-          className="overlay"
-          onClick={(e) => e.target === e.currentTarget && closeSheets()}
+        <SheetModal
+          kicker="PAYMENT INVESTIGATION"
+          title={modalPaymentId}
+          onClose={() => setModalPaymentId(null)}
         >
-          <div className={`detail-dialog ${sheetFull ? 'fullscreen' : ''}`} role="dialog" aria-modal="true">
-            <div
-              className="detail-head"
-              onTouchStart={onSheetTouchStart}
-              onTouchEnd={(e) => onSheetTouchEnd(e, closeSheets)}
-              onClick={(e) => {
-                if (e.target === e.currentTarget) setSheetFull((f) => !f);
-              }}
-            >
-              <div>
-                <small>PAYMENT INVESTIGATION</small>
-                <h2>{modalPaymentId}</h2>
-              </div>
-              <button className="close-btn" onClick={closeSheets} aria-label="Close">
-                ×
-              </button>
-            </div>
-            <div className="detail-scroll">
-              <PaymentDetail
-                paymentId={modalPaymentId}
-                roleValue={roleValue}
-                onChanged={refresh}
-                notify={notify}
-              />
-            </div>
-          </div>
-        </div>
+          <PaymentDetail
+            paymentId={modalPaymentId}
+            roleValue={roleValue}
+            onChanged={refresh}
+            notify={notify}
+          />
+        </SheetModal>
       )}
 
       {uploadOpen && (
-        <div
-          className="overlay"
-          onClick={(e) => e.target === e.currentTarget && closeSheets()}
+        <SheetModal
+          wide
+          kicker="DATA INGESTION"
+          title="Import invoices, payments & remittance"
+          onClose={() => setUploadOpen(false)}
         >
-          <div className={`detail-dialog upload-dialog ${sheetFull ? 'fullscreen' : ''}`} role="dialog" aria-modal="true">
-            <div
-              className="detail-head"
-              onTouchStart={onSheetTouchStart}
-              onTouchEnd={(e) => onSheetTouchEnd(e, closeSheets)}
-              onClick={(e) => {
-                if (e.target === e.currentTarget) setSheetFull((f) => !f);
-              }}
-            >
-              <div>
-                <small>DATA INGESTION</small>
-                <h2>Import invoices, payments &amp; remittance</h2>
-              </div>
-              <button className="close-btn" onClick={closeSheets} aria-label="Close">
-                ×
-              </button>
-            </div>
-            <div className="detail-scroll">
-              <UploadView
-                compact
-                payments={payments}
-                roleValue={roleValue}
-                onChanged={refresh}
-                onGoSignals={closeSheets}
-                notify={notify}
-              />
-            </div>
-          </div>
-        </div>
+          <UploadView
+            compact
+            payments={payments}
+            roleValue={roleValue}
+            onChanged={refresh}
+            onGoSignals={() => setUploadOpen(false)}
+            notify={notify}
+          />
+        </SheetModal>
       )}
 
       <ChatWidget

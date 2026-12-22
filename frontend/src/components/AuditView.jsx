@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { apiFetch } from '../api';
 import { ChevronIcon } from './Icons.jsx';
+import SheetModal from './SheetModal.jsx';
 
 const INITIAL_LIMIT = 8;
 
@@ -132,21 +133,11 @@ export default function AuditView({ roleValue, onSelectPayment, notify }) {
       )}
 
       {selectedEvent && (
-        <div
-          className="overlay"
-          onClick={(e) => e.target === e.currentTarget && setSelectedEvent(null)}
+        <SheetModal
+          kicker={`AUDIT EVENT #${selectedEvent.event_id}`}
+          title={selectedEvent.action.replace(/_/g, ' ')}
+          onClose={() => setSelectedEvent(null)}
         >
-          <div className="detail-dialog" role="dialog" aria-modal="true">
-            <div className="detail-head">
-              <div>
-                <small>AUDIT EVENT #{selectedEvent.event_id}</small>
-                <h2>{selectedEvent.action.replace(/_/g, ' ')}</h2>
-              </div>
-              <button className="close-btn" onClick={() => setSelectedEvent(null)} aria-label="Close">
-                ×
-              </button>
-            </div>
-            <div className="detail-scroll">
               <div className="pay-summary">
                 <div className="sc-top">
                   <span className="mono">{selectedEvent.entity_id}</span>
@@ -199,9 +190,7 @@ export default function AuditView({ roleValue, onSelectPayment, notify }) {
                   </button>
                 </div>
               )}
-            </div>
-          </div>
-        </div>
+        </SheetModal>
       )}
     </div>
   );

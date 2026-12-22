@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { apiFetch, fmtMoney } from '../api';
 import { ChevronIcon } from './Icons.jsx';
+import SheetModal from './SheetModal.jsx';
 
 const fmtBytes = (b) => {
   if (!b) return '0 B';
@@ -406,21 +407,11 @@ export default function UploadView({ compact = false, payments = [], roleValue, 
       )}
 
       {selectedInv && (
-        <div
-          className="overlay"
-          onClick={(e) => e.target === e.currentTarget && setSelectedInv(null)}
+        <SheetModal
+          kicker="RECEIVABLE INVOICE"
+          title={selectedInv.invoice_id}
+          onClose={() => setSelectedInv(null)}
         >
-          <div className="detail-dialog" role="dialog" aria-modal="true">
-            <div className="detail-head">
-              <div>
-                <small>RECEIVABLE INVOICE</small>
-                <h2>{selectedInv.invoice_id}</h2>
-              </div>
-              <button className="close-btn" onClick={() => setSelectedInv(null)} aria-label="Close">
-                ×
-              </button>
-            </div>
-            <div className="detail-scroll">
               <div className="pay-summary">
                 <div className="sc-top">
                   <span className="sc-idx">{selectedInv.customer_id}</span>
@@ -468,9 +459,7 @@ export default function UploadView({ compact = false, payments = [], roleValue, 
                   </button>
                 ));
               })()}
-            </div>
-          </div>
-        </div>
+        </SheetModal>
       )}
     </div>
   );
