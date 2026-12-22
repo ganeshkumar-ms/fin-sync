@@ -254,8 +254,7 @@ def chat(message: str, history: list, ctx: dict) -> dict:
     allowed_amts = [p.get("amount") for p in ctx.get("payments", []) if p.get("amount") is not None]
     allowed_amts.extend((summary.get("awaiting_by_currency") or {}).values())
     allowed_amts.extend((summary.get("posted_by_currency") or {}).values())
-    if summary.get("open_invoice_value") is not None:
-        allowed_amts.append(summary["open_invoice_value"])
+    allowed_amts.extend((summary.get("open_invoice_by_currency") or {}).values())
 
     if _client():
         try:

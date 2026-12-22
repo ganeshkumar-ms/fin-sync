@@ -76,13 +76,21 @@ def summary(conn=Depends(get_conn)):
             "WHERE status='POSTED' GROUP BY currency ORDER BY s DESC"
         )
     }
-    open_inv = conn.execute("SELECT COALESCE(SUM(outstanding_amount),0) s, COUNT(*) n FROM invoices WHERE outstanding_amount>0").fetchone()
+    open_inv_count = conn.execute("SELECT COUNT(*) n FROM invoices WHERE outstanding_amount>0").fetchone()["n"]
+    open_invoice_by_currency = {
+        r["currency"]: r["s"]
+        for r in conn.execute(
+            "SELECT currency, COALESCE(SUM(outstanding_amount),0) s FROM invoices "
+            "WHERE outstanding_amount>0 GROUP BY currency ORDER BY s DESC"
+        )
+    }
     return {"total": total, "counts": counts,
             "pending_approvals": counts.get("SUGGESTED", 0) + counts.get("NEEDS_REVIEW", 0),
             "ambiguous": conn.execute("SELECT COUNT(DISTINCT payment_id) n FROM candidates WHERE conflicts LIKE '%AMBIGUOUS%'").fetchone()["n"],
             "awaiting_by_currency": awaiting_by_currency,
             "posted_by_currency": posted_by_currency,
-            "open_invoices": open_inv["n"], "open_invoice_value": open_inv["s"],
+            "open_invoices": open_inv_count,
+            "open_invoice_by_currency": open_invoice_by_currency,
             "audit_events": conn.execute("SELECT COUNT(*) n FROM audit_events").fetchone()["n"]}
 
 
