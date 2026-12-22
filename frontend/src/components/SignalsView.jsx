@@ -14,7 +14,7 @@ const STATUS_LABEL = {
   RECEIVED: 'PENDING MATCH',
 };
 
-export default function SignalsView({ payments, summary, onSelect, onOpenUpload, notify }) {
+export default function SignalsView({ payments, summary, loading = false, apiError = null, onRetry, onSelect, onOpenUpload, notify }) {
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('all');
   const [showAll, setShowAll] = useState(false);
@@ -169,7 +169,37 @@ export default function SignalsView({ payments, summary, onSelect, onOpenUpload,
           </div>
         </div>
 
-        {filtered.length === 0 ? (
+        {loading ? (
+          <div className="sync-loader-wrap" role="status" aria-live="polite">
+            <div className="sync-loader-head">
+              <div className="sync-spinner" aria-hidden="true">
+                <span />
+                <span />
+                <i />
+              </div>
+              <div>
+                <b>Decoding live cash signals…</b>
+                <small>Syncing receivables ledger, match evidence &amp; SHA-256 audit chain</small>
+              </div>
+            </div>
+            <div className="signal-grid">
+              {[0, 1, 2, 3, 4, 5].map((n) => (
+                <div key={n} className="signal-skel" style={{ animationDelay: `${n * 90}ms` }} />
+              ))}
+            </div>
+          </div>
+        ) : apiError ? (
+          <div className="api-err-card" role="alert">
+            <div className="overline" style={{ color: '#f2a36f' }}>CONNECTION ERROR</div>
+            <h4>API request failed</h4>
+            <p>{apiError}</p>
+            {onRetry && (
+              <button type="button" className="btn primary" onClick={onRetry}>
+                Retry connection
+              </button>
+            )}
+          </div>
+        ) : filtered.length === 0 ? (
           <div style={{ padding: 36, textAlign: 'center', color: '#a9bacb' }}>
             No payment signals match the current filter.
           </div>

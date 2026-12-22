@@ -49,6 +49,8 @@ export default function App() {
   const [payments, setPayments] = useState([]);
   const [summary, setSummary] = useState(null);
   const [health, setHealth] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState(null);
   const [modalPaymentId, setModalPaymentId] = useState(null);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [toast, setToast] = useState(null);
@@ -61,6 +63,7 @@ export default function App() {
   };
 
   const refresh = async () => {
+    setApiError(null);
     try {
       const [p, s, h] = await Promise.all([
         apiFetch('/payments', roleValue),
@@ -71,7 +74,10 @@ export default function App() {
       setSummary(s);
       setHealth(h);
     } catch (e) {
+      setApiError(e.message || 'Unable to reach Fin Sync API.');
       notify(e.message, true);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -181,6 +187,12 @@ export default function App() {
             <SignalsView
               payments={payments}
               summary={summary}
+              loading={loading}
+              apiError={apiError}
+              onRetry={() => {
+                setLoading(true);
+                refresh();
+              }}
               onSelect={(id) => setModalPaymentId(id)}
               onOpenUpload={() => setUploadOpen(true)}
               notify={notify}
