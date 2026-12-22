@@ -65,13 +65,14 @@ export default function App() {
     window.__reconlyToast = window.setTimeout(() => setToast(null), 3800);
   };
 
-  const refresh = async () => {
+  const refresh = async (overrideRole) => {
+    const rVal = overrideRole || roleValue;
     setApiError(null);
     try {
       const [p, s, h] = await Promise.all([
-        apiFetch('/payments', roleValue),
-        apiFetch('/summary', roleValue),
-        apiFetch('/health', roleValue),
+        apiFetch('/payments', rVal),
+        apiFetch('/summary', rVal),
+        apiFetch('/health', rVal),
       ]);
       setPayments(p);
       setSummary(s);
@@ -98,6 +99,7 @@ export default function App() {
     if (nextRole === 'drafter' && tab === 'review') {
       setTab('signals');
     }
+    refresh(val);
   };
 
   const runMatching = async () => {

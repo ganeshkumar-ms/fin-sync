@@ -6,6 +6,64 @@ import sqlite3
 from datetime import datetime, timezone
 
 DB_PATH = os.getenv("RECONLY_DB", os.path.join(os.path.dirname(__file__), "..", "data", "reconly.db"))
+S3_STATE_BUCKET = os.getenv("S3_STATE_BUCKET", "")
+S3_STATE_KEY = os.getenv("S3_STATE_KEY", "finsync.db")
+_s3_client = None
+_last_etag = None
+
+
+def _s3():
+    global _s3_client
+    if _s3_client is None and S3_STATE_BUCKET:
+        import boto3
+        _s3_client = boto3.client("s3")
+    return _s3_client
+
+
+def _pull_state(path: str):
+    global _last_etag
+    if not S3_STATE_BUCKET or path == ":memory:":
+        return
+    try:
+        c = _s3()
+        head = c.head_object(Bucket=S3_STATE_BUCKET, Key=S3_STATE_KEY)
+        etag = head.get("ETag")
+        if etag and etag == _last_etag and os.path.exists(path):
+            return
+        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+        tmp = path + ".dl"
+        c.download_file(S3_STATE_BUCKET, S3_STATE_KEY, tmp)
+        os.replace(tmp, path)
+        _last_etag = etag
+    except Exception:
+        pass
+
+
+def _push_state(path: str):
+    global _last_etag
+    if not S3_STATE_BUCKET or path == ":memory:" or not os.path.exists(path):
+        return
+    try:
+        c = _s3()
+        with open(path, "rb") as f:
+            resp = c.put_object(Bucket=S3_STATE_BUCKET, Key=S3_STATE_KEY, Body=f.read())
+        _last_etag = resp.get("ETag")
+    except Exception:
+        pass
+
+
+class _SyncedConn:
+    """Thin proxy around sqlite3.Connection that pushes commits to S3 when S3_STATE_BUCKET is configured."""
+    def __init__(self, inner: sqlite3.Connection, path: str):
+        self._inner = inner
+        self._path = path
+
+    def commit(self):
+        self._inner.commit()
+        _push_state(self._path)
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS customers(
@@ -51,9 +109,12 @@ def connect(path=None):
     path = path or DB_PATH
     if path != ":memory:":
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+        _pull_state(path)
     conn = sqlite3.connect(path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
+    if S3_STATE_BUCKET and path != ":memory:":
+        return _SyncedConn(conn, path)
     return conn
 
 

@@ -34,7 +34,7 @@ export default function PaymentDetail({ paymentId, roleValue, onChanged, notify 
   useEffect(() => {
     setReason('');
     load();
-  }, [paymentId]);
+  }, [paymentId, roleValue]);
 
   if (loading || !detail) {
     return <div style={{ padding: 24, color: '#5f7489' }}>Loading payment evidence…</div>;
