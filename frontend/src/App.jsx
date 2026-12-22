@@ -9,6 +9,7 @@ import PaymentDetail from './components/PaymentDetail.jsx';
 import ChatWidget from './components/ChatWidget.jsx';
 import RoleSwitcher from './components/RoleSwitcher.jsx';
 import NotificationCenter from './components/NotificationCenter.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
 import {
   AuditTabIcon,
   ReviewTabIcon,
@@ -172,48 +173,50 @@ export default function App() {
           </div>
         </div>
 
-        {effectiveTab === 'signals' && (
-          <SignalsView
-            payments={payments}
-            summary={summary}
-            onSelect={(id) => setModalPaymentId(id)}
-            onOpenUpload={() => setUploadOpen(true)}
-            notify={notify}
-          />
-        )}
-        {effectiveTab === 'review' && (
-          <ReviewView
-            payments={payments}
-            roleValue={roleValue}
-            onChanged={refresh}
-            onSelectPayment={(id) => setModalPaymentId(id)}
-            notify={notify}
-          />
-        )}
-        {effectiveTab === 'upload' && (
-          <UploadView
-            payments={payments}
-            roleValue={roleValue}
-            onChanged={refresh}
-            onGoSignals={() => setTab('signals')}
-            onSelectPayment={(id) => setModalPaymentId(id)}
-            notify={notify}
-          />
-        )}
-        {effectiveTab === 'audit' && (
-          <AuditView
-            roleValue={roleValue}
-            onSelectPayment={(id) => setModalPaymentId(id)}
-            notify={notify}
-          />
-        )}
-        {effectiveTab === 'validation' && (
-          <ValidationView
-            roleValue={roleValue}
-            onSelectPayment={(id) => setModalPaymentId(id)}
-            notify={notify}
-          />
-        )}
+        <ErrorBoundary key={effectiveTab} onReset={refresh}>
+          {effectiveTab === 'signals' && (
+            <SignalsView
+              payments={payments}
+              summary={summary}
+              onSelect={(id) => setModalPaymentId(id)}
+              onOpenUpload={() => setUploadOpen(true)}
+              notify={notify}
+            />
+          )}
+          {effectiveTab === 'review' && (
+            <ReviewView
+              payments={payments}
+              roleValue={roleValue}
+              onChanged={refresh}
+              onSelectPayment={(id) => setModalPaymentId(id)}
+              notify={notify}
+            />
+          )}
+          {effectiveTab === 'upload' && (
+            <UploadView
+              payments={payments}
+              roleValue={roleValue}
+              onChanged={refresh}
+              onGoSignals={() => setTab('signals')}
+              onSelectPayment={(id) => setModalPaymentId(id)}
+              notify={notify}
+            />
+          )}
+          {effectiveTab === 'audit' && (
+            <AuditView
+              roleValue={roleValue}
+              onSelectPayment={(id) => setModalPaymentId(id)}
+              notify={notify}
+            />
+          )}
+          {effectiveTab === 'validation' && (
+            <ValidationView
+              roleValue={roleValue}
+              onSelectPayment={(id) => setModalPaymentId(id)}
+              notify={notify}
+            />
+          )}
+        </ErrorBoundary>
       </section>
 
       {modalPaymentId && (
