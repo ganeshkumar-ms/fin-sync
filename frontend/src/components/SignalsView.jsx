@@ -16,13 +16,16 @@ const STATUS_LABEL = {
 
 export default function SignalsView({ payments, summary, loading = false, apiError = null, onRetry, onSelect, onOpenUpload, onNewInvoice, notify }) {
   const [q, setQ] = useState('');
-  const [status, setStatus] = useState('all');
+  const [status, setStatus] = useState('active');
   const [showAll, setShowAll] = useState(false);
+
+  const activeCount = useMemo(() => payments.filter((p) => p.status !== 'POSTED').length, [payments]);
 
   const filtered = useMemo(() => {
     const query = q.trim().toLowerCase();
     return payments.filter((p) => {
-      if (status !== 'all' && p.status !== status) return false;
+      if (status === 'active' && p.status === 'POSTED') return false;
+      if (status !== 'active' && status !== 'all' && p.status !== status) return false;
       if (!query) return true;
       return (
         `${p.payment_id} ${p.payer_name} ${p.bank_txn_id} ${(p.top_invoices || []).join(' ')}`
@@ -46,7 +49,7 @@ export default function SignalsView({ payments, summary, loading = false, apiErr
   const visible = showAll ? filtered : filtered.slice(0, 6);
   const remaining = filtered.length - visible.length;
 
-  const isFiltered = Boolean(q.trim()) || status !== 'all';
+  const isFiltered = Boolean(q.trim()) || status !== 'active';
 
   const exportCsv = () => {
     const safeCell = (v) => {
@@ -70,7 +73,7 @@ export default function SignalsView({ payments, summary, loading = false, apiErr
       ]),
     ];
     const csv = rows.map((r) => r.map(safeCell).join(',')).join('\n');
-    const slug = status !== 'all' ? status.toLowerCase() : q.trim() ? 'filtered' : 'reconciliation';
+    const slug = status !== 'active' ? status.toLowerCase() : q.trim() ? 'filtered' : 'reconciliation';
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
     a.download = `finsync-${slug}.csv`;
@@ -161,7 +164,7 @@ export default function SignalsView({ payments, summary, loading = false, apiErr
                 }}
                 aria-label="Filter payment signals"
               >
-                <option value="all">All signals ({payments.length})</option>
+                <option value="active">Active signals ({activeCount})</option>
                 <option value="NEEDS_REVIEW">Human review</option>
                 <option value="SUGGESTED">Suggested</option>
                 <option value="UNMATCHED">Unmatched</option>
@@ -169,6 +172,7 @@ export default function SignalsView({ payments, summary, loading = false, apiErr
                 <option value="POSTED">Posted</option>
                 <option value="DUPLICATE">Duplicate blocked</option>
                 <option value="RECEIVED">Pending match</option>
+                <option value="all">All signals ({payments.length})</option>
               </select>
               <button className="wb-btn" onClick={exportCsv} disabled={filtered.length === 0}>
                 <DownloadIcon /> {isFiltered ? `Export CSV (${filtered.length})` : 'Export CSV'}

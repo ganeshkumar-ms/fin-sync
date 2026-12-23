@@ -300,14 +300,14 @@ export default function UploadView({ compact = false, payments = [], roleValue, 
         </div>
       </div>
 
-      {!compact && invoices.length > 0 && (
+      {!compact && (() => {
+        const openInvoices = invoices.filter((i) => i.outstanding_amount > 0 && i.status !== 'SETTLED');
+        if (openInvoices.length === 0) return null;
+        return (
         <div className="ice-panel" style={{ marginTop: 16 }}>
           <div className="ice-panel-head">
             <h4>Loaded Receivables Ledger</h4>
-            <span>
-              {invoices.filter((i) => i.outstanding_amount > 0).length} open ·{' '}
-              {invoices.filter((i) => i.status === 'SETTLED').length} settled
-            </span>
+            <span>{openInvoices.length} open</span>
           </div>
           <div className="data-table-wrap desktop-only-table">
             <table className="data-table">
@@ -322,7 +322,7 @@ export default function UploadView({ compact = false, payments = [], roleValue, 
                 </tr>
               </thead>
               <tbody>
-                {(showAllInv ? invoices : invoices.slice(0, 6)).map((inv) => (
+                {(showAllInv ? openInvoices : openInvoices.slice(0, 6)).map((inv) => (
                   <tr
                     key={inv.invoice_id}
                     className="clickable-row"
@@ -334,7 +334,7 @@ export default function UploadView({ compact = false, payments = [], roleValue, 
                     <td><b>{fmtMoney(inv.outstanding_amount, inv.currency)}</b></td>
                     <td className="mono">{inv.due_date}</td>
                     <td>
-                      <span className={`sc-status acc-${inv.status === 'SETTLED' ? 'POSTED' : inv.status === 'PARTIAL' ? 'NEEDS_REVIEW' : 'SUGGESTED'}`}>
+                      <span className={`sc-status acc-${inv.status === 'PARTIAL' ? 'NEEDS_REVIEW' : 'SUGGESTED'}`}>
                         {inv.status}
                       </span>
                     </td>
@@ -345,7 +345,7 @@ export default function UploadView({ compact = false, payments = [], roleValue, 
           </div>
 
           <div className="mobile-card-list">
-            {(showAllInv ? invoices : invoices.slice(0, 6)).map((inv) => (
+            {(showAllInv ? openInvoices : openInvoices.slice(0, 6)).map((inv) => (
               <button
                 key={inv.invoice_id}
                 className="m-row-card"
@@ -353,7 +353,7 @@ export default function UploadView({ compact = false, payments = [], roleValue, 
               >
                 <div className="m-row-top">
                   <span className="mono">{inv.invoice_id}</span>
-                  <span className={`sc-status acc-${inv.status === 'SETTLED' ? 'POSTED' : inv.status === 'PARTIAL' ? 'NEEDS_REVIEW' : 'SUGGESTED'}`}>
+                  <span className={`sc-status acc-${inv.status === 'PARTIAL' ? 'NEEDS_REVIEW' : 'SUGGESTED'}`}>
                     {inv.status}
                   </span>
                 </div>
@@ -365,16 +365,17 @@ export default function UploadView({ compact = false, payments = [], roleValue, 
               </button>
             ))}
           </div>
-          {invoices.length > 6 && (
+          {openInvoices.length > 6 && (
             <div className="ice-see-more">
               <button className="btn" onClick={() => setShowAllInv((s) => !s)}>
-                {showAllInv ? 'Show less' : `See more (${invoices.length - 6} more)`}
+                {showAllInv ? 'Show less' : `See more (${openInvoices.length - 6} more)`}
                 <ChevronIcon up={showAllInv} />
               </button>
             </div>
           )}
         </div>
-      )}
+        );
+      })()}
 
       {selectedInv && (
         <SheetModal
