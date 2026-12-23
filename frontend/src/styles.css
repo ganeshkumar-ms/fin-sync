@@ -1480,6 +1480,76 @@ button { cursor: pointer; }
 .val-kpi b span { font-size: 16px; color: var(--muted-ice); font-weight: 600; }
 .val-kpi em { font-style: normal; font-size: 11.5px; color: #367867; font-weight: 500; }
 
+/* Visual Ledger DB Explorer (Auditor Role) */
+.db-table-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+.db-table-card {
+  text-align: left;
+  background: rgba(255, 255, 255, .07);
+  border: 1px solid rgba(169, 215, 230, .2);
+  border-radius: 11px;
+  padding: 11px 12px;
+  color: #eef5fb;
+  transition: border-color .18s ease, background .18s ease, transform .14s ease;
+}
+.db-table-card:hover {
+  background: rgba(255, 255, 255, .12);
+  border-color: var(--sky);
+}
+.db-table-card.active {
+  background: linear-gradient(145deg, var(--ice-card), var(--ice-card-2));
+  border-color: var(--tangerine);
+  color: var(--navy);
+  box-shadow: 0 6px 18px rgba(7, 23, 43, .22);
+}
+.db-tc-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.db-tc-name {
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.db-tc-count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: rgba(169, 215, 230, .18);
+  color: var(--sky);
+}
+.db-table-card.active .db-tc-count {
+  background: var(--navy);
+  color: var(--tangerine);
+}
+.db-table-card small {
+  display: block;
+  margin-top: 4px;
+  font-size: 10.5px;
+  color: #a9c1d4;
+}
+.db-table-card.active small {
+  color: #4a637c;
+}
+.db-search-inp {
+  border: 1px solid #b8cedb;
+  background: #ffffff;
+  color: var(--navy);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  width: 210px;
+  outline: none;
+}
+.db-search-inp:focus { border-color: var(--navy); }
+
 .val-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .val-highlight { border-color: #7bb4a4; box-shadow: 0 8px 24px rgba(16, 29, 53, .14); }
 .val-list { padding: 8px 18px 12px; }
@@ -1732,6 +1802,7 @@ button { cursor: pointer; }
   .canvas-intro { grid-template-columns: 1fr 1fr; }
   .canvas-metric { grid-column: 1 / -1; border-left: 0; border-top: 1px solid rgba(255,255,255,.16); padding: 12px 0 0; }
   .signal-grid, .upload-grid, .val-kpis, .val-skel-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .db-table-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .review-split, .val-grid-2, .ctrl-grid { grid-template-columns: 1fr; }
 }
 
@@ -2116,10 +2187,12 @@ button { cursor: pointer; }
 
   /* 2x2 Bento KPI Grid on Validation */
   .val-kpis,
-  .val-skel-grid {
+  .val-skel-grid,
+  .db-table-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
+  .db-search-inp { width: 100%; font-size: 14px; min-height: 38px; }
   .val-kpi { padding: 12px; }
   .val-kpi b { font-size: 23px; }
 

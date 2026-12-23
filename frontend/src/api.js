@@ -2,6 +2,7 @@ export const ROLES = [
   { value: 'user1|reviewer', label: 'User 1 · Reviewer' },
   { value: 'user2|controller', label: 'User 2 · Controller' },
   { value: 'user3|drafter', label: 'User 3 · Drafter' },
+  { value: 'user4|admin', label: 'User 4 · Admin' },
 ];
 
 const NUM_LOCALE = 'en-US';

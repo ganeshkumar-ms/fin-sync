@@ -406,6 +406,51 @@ def evaluation():
     return evaluate.run_validation()
 
 
+@app.get("/api/ledger/db")
+def ledger_db(a=Depends(Actor), conn=Depends(get_conn)):
+    if a.role != "admin":
+        raise HTTPException(403, "Ledger DB explorer is restricted to the Admin role.")
+    ledger_entries = db.rows(conn.execute("SELECT * FROM ledger_entries ORDER BY entry_id DESC"))
+    for e in ledger_entries:
+        e["allocations"] = _j(e["allocations"], [])
+    invoices = db.rows(conn.execute("SELECT i.*, c.name AS customer_name FROM invoices i LEFT JOIN customers c USING(customer_id) ORDER BY invoice_id"))
+    payments = db.rows(conn.execute(
+        "SELECT payment_id, bank_txn_id, payer_name, virtual_account, amount, currency, payment_date, status, approved_by, duplicate_of "
+        "FROM payments ORDER BY seq"
+    ))
+    customers = db.rows(conn.execute("SELECT * FROM customers ORDER BY customer_id"))
+    for c in customers:
+        c["aliases"] = _j(c["aliases"], [])
+    candidates = db.rows(conn.execute(
+        "SELECT candidate_id, payment_id, rank, kind, score, status, allocations, conflicts "
+        "FROM candidates ORDER BY payment_id, rank"
+    ))
+    for c in candidates:
+        c["allocations"] = _j(c["allocations"], [])
+        c["conflicts"] = _j(c["conflicts"], [])
+    audit_events = db.rows(conn.execute(
+        "SELECT event_id, ts, entity_id, entity_type, action, actor_id, previous_status, new_status "
+        "FROM audit_events ORDER BY event_id DESC LIMIT 200"
+    ))
+    tables = {
+        "ledger_entries": ledger_entries,
+        "invoices": invoices,
+        "payments": payments,
+        "customers": customers,
+        "candidates": candidates,
+        "audit_events": audit_events,
+    }
+    return {
+        "meta": {
+            "engine": "SQLite",
+            "s3_synced": bool(db.S3_STATE_BUCKET),
+            "audit_chain": db.verify_audit_chain(conn),
+        },
+        "counts": {k: len(v) for k, v in tables.items()},
+        "tables": tables,
+    }
+
+
 class ChatReq(BaseModel):
     message: str
     history: list[dict] = []

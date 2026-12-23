@@ -156,6 +156,23 @@ function mockFetchRouter(overrides = {}) {
         }),
       };
     }
+    if (path.includes('/api/ledger/db')) {
+      return {
+        ok: true,
+        json: async () => ({
+          meta: { engine: 'SQLite', s3_synced: false, audit_chain: { valid: true, events: 1 } },
+          counts: { ledger_entries: 0, invoices: 1, payments: 3, customers: 1, candidates: 1, audit_events: 1 },
+          tables: {
+            ledger_entries: [],
+            invoices: [{ invoice_id: 'INV-2001', customer_id: 'C1', customer_name: 'Raj Traders', original_amount: 10000, outstanding_amount: 10000, currency: 'INR', due_date: '2026-01-31', status: 'OPEN' }],
+            payments: SAMPLE_PAYMENTS,
+            customers: [{ customer_id: 'C1', name: 'Raj Traders', virtual_account: 'VA-1', aliases: [] }],
+            candidates: [{ candidate_id: 1, payment_id: 'PAY-1001', rank: 1, kind: 'EXACT', score: 100, status: 'OPEN', allocations: [], conflicts: [] }],
+            audit_events: [{ event_id: 1, ts: '2026-01-10T10:00:00Z', entity_id: 'PAY-1001', entity_type: 'payment', action: 'IMPORTED', actor_id: 'system', new_status: 'RECEIVED' }],
+          },
+        }),
+      };
+    }
     if (path.includes('/api/chat')) {
       return { ok: true, json: async () => ({ reply: 'PAY-1001 is suggested.', payment_ids: ['PAY-1001'] }) };
     }
@@ -182,16 +199,32 @@ afterEach(() => {
 });
 
 describe('UI Crash-Resilience Suite (Zero Crash at Any Time)', () => {
-  it('mounts full App cleanly and navigates all 5 tabs without crashing', async () => {
+  it('mounts full App cleanly and navigates all role-visible tabs without crashing', async () => {
     global.fetch = mockFetchRouter();
     render(<App />);
     await waitFor(() => expect(screen.getByText('Incoming payment signals')).toBeTruthy());
 
-    for (const label of ['Upload', 'Review', 'Audit', 'Validation', 'Signals']) {
+    // Reviewer sees Signals, Upload, Review, Audit (not Validation or Ledger DB)
+    expect(screen.queryByRole('button', { name: /^Validation$/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Ledger DB$/i })).toBeNull();
+
+    for (const label of ['Upload', 'Review', 'Audit', 'Signals']) {
       const btn = screen.getAllByRole('button', { name: new RegExp(label, 'i') })[0];
       fireEvent.click(btn);
     }
     await waitFor(() => expect(screen.getByText('Incoming payment signals')).toBeTruthy());
+
+    // Switch to User 4 · Admin -> Validation & Ledger DB appear, Review hidden
+    fireEvent.click(screen.getByRole('button', { name: /Switch active role/i }));
+    fireEvent.click(screen.getByRole('option', { name: /User 4/i }));
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /Validation/i }).length).toBeGreaterThan(0));
+    expect(screen.queryByRole('button', { name: /^Review/i })).toBeNull();
+
+    fireEvent.click(screen.getAllByRole('button', { name: /Ledger DB/i })[0]);
+    await waitFor(() => expect(screen.getByText('Visual Ledger Database')).toBeTruthy());
+
+    fireEvent.click(screen.getAllByRole('button', { name: /Validation/i })[0]);
+    await waitFor(() => expect(screen.getByText(/Rules-only vs\. Hybrid benchmark/i)).toBeTruthy());
   });
 
   it('survives complete backend 500 API outage without crashing', async () => {

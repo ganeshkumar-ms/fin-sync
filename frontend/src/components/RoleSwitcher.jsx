@@ -6,6 +6,7 @@ const ROLE_META = {
   'user1|reviewer': { code: 'U1', name: 'User 1', role: 'Reviewer', desc: 'Approve & reject proposals' },
   'user2|controller': { code: 'U2', name: 'User 2', role: 'Controller', desc: 'Post & reverse ledger' },
   'user3|drafter': { code: 'U3', name: 'User 3', role: 'Drafter', desc: 'Upload & inspect only' },
+  'user4|admin': { code: 'U4', name: 'User 4', role: 'Admin', desc: 'Validation & Live Ledger DB' },
 };
 
 export default function RoleSwitcher({ value, onChange }) {

@@ -5,6 +5,7 @@ import ReviewView from './components/ReviewView.jsx';
 import UploadView from './components/UploadView.jsx';
 import AuditView from './components/AuditView.jsx';
 import ValidationView from './components/ValidationView.jsx';
+import LedgerDbView from './components/LedgerDbView.jsx';
 import PaymentDetail from './components/PaymentDetail.jsx';
 import ChatWidget from './components/ChatWidget.jsx';
 import RoleSwitcher from './components/RoleSwitcher.jsx';
@@ -14,6 +15,7 @@ import SheetModal from './components/SheetModal.jsx';
 import CreateInvoiceModal from './components/CreateInvoiceModal.jsx';
 import {
   AuditTabIcon,
+  DatabaseIcon,
   ReviewTabIcon,
   SignalsIcon,
   UploadTabIcon,
@@ -25,6 +27,7 @@ const TABS = [
   { id: 'upload', label: 'Upload', Icon: UploadTabIcon },
   { id: 'review', label: 'Review', Icon: ReviewTabIcon },
   { id: 'audit', label: 'Audit', Icon: AuditTabIcon },
+  { id: 'ledger', label: 'Ledger DB', Icon: DatabaseIcon },
   { id: 'validation', label: 'Validation', Icon: ValidationTabIcon },
 ];
 
@@ -92,11 +95,17 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
+  const isTabAllowed = (tabId, role) => {
+    if (tabId === 'review') return role === 'reviewer' || role === 'controller';
+    if (tabId === 'validation' || tabId === 'ledger') return role === 'admin';
+    return true;
+  };
+
   const changeRole = (val) => {
     setRoleValue(val);
     localStorage.setItem('reconly_role', val);
     const [, nextRole] = val.split('|');
-    if (nextRole === 'drafter' && tab === 'review') {
+    if (!isTabAllowed(tab, nextRole)) {
       setTab('signals');
     }
     refresh(val);
@@ -116,8 +125,8 @@ export default function App() {
   };
 
   const [, activeRole] = (roleValue || 'user3|drafter').split('|');
-  const visibleTabs = activeRole === 'drafter' ? TABS.filter((t) => t.id !== 'review') : TABS;
-  const effectiveTab = activeRole === 'drafter' && tab === 'review' ? 'signals' : tab;
+  const visibleTabs = TABS.filter((t) => isTabAllowed(t.id, activeRole));
+  const effectiveTab = isTabAllowed(tab, activeRole) ? tab : 'signals';
   const pendingMatch = summary?.counts?.RECEIVED || 0;
   const reviewBadge = payments.filter((p) => ['NEEDS_REVIEW', 'SUGGESTED', 'APPROVED'].includes(p.status)).length;
 
@@ -227,6 +236,13 @@ export default function App() {
           )}
           {effectiveTab === 'audit' && (
             <AuditView
+              roleValue={roleValue}
+              onSelectPayment={(id) => setModalPaymentId(id)}
+              notify={notify}
+            />
+          )}
+          {effectiveTab === 'ledger' && (
+            <LedgerDbView
               roleValue={roleValue}
               onSelectPayment={(id) => setModalPaymentId(id)}
               notify={notify}

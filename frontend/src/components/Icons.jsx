@@ -90,6 +90,14 @@ export const ValidationTabIcon = () => (
   </svg>
 );
 
+export const DatabaseIcon = () => (
+  <svg {...base} width={18} height={18}>
+    <ellipse cx="12" cy="5" rx="9" ry="3" />
+    <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3" />
+    <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" />
+  </svg>
+);
+
 export const BellIcon = () => (
   <svg {...base} width={16} height={16}>
     <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />

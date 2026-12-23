@@ -7,7 +7,7 @@ import json
 from .db import audit, now, rows
 from .normalize import cents, money
 
-ROLE_PERMS = {"drafter": set(), "viewer": set(), "reviewer": {"approve", "reject", "clarify"}, "controller": {"post", "reverse"}}
+ROLE_PERMS = {"drafter": set(), "viewer": set(), "admin": set(), "reviewer": {"approve", "reject", "clarify"}, "controller": {"post", "reverse"}}
 BLOCKING_NEED_OVERRIDE = {"AMBIGUOUS", "PAYER_CONFLICT", "UNKNOWN_REFERENCE", "NON_UNIQUE_REFERENCE", "VARIANCE", "OVERPAYMENT",
                           "PAYER_UNVERIFIED", "MISSING_REFERENCE", "INJECTION_DETECTED", "REFERENCE_PARTIAL_COVERAGE"}
 
