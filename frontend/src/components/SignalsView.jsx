@@ -34,7 +34,7 @@ export default function SignalsView({ payments, summary, loading = false, apiErr
 
   const counts = summary?.counts || {};
   const total = summary?.total || 0;
-  const resolved = (counts.POSTED || 0) + (counts.APPROVED || 0) + (counts.DUPLICATE || 0);
+  const resolved = (counts.POSTED || 0) + (counts.DUPLICATE || 0);
   const pct = total ? Math.round((resolved / total) * 100) : 0;
   const curEntries = Object.entries(summary?.awaiting_by_currency || {}).filter(([, v]) => v > 0);
   const fallbackCur = payments[0]?.currency || '';
@@ -124,7 +124,9 @@ export default function SignalsView({ payments, summary, loading = false, apiErr
           </b>
           <i>
             {extraCurs.length > 0 && `+ ${extraCurs.map(([c, v]) => fmtMoney(v, c)).join(' · ')} · `}
-            {counts.SUGGESTED || 0} suggested · {counts.POSTED || 0} posted
+            {counts.SUGGESTED || 0} suggested ·{' '}
+            {counts.APPROVED > 0 && `${counts.APPROVED} approved · `}
+            {counts.POSTED || 0} posted
           </i>
           <div className="metric-bar">
             <span style={{ width: `${pct}%` }} />
@@ -185,7 +187,7 @@ export default function SignalsView({ payments, summary, loading = false, apiErr
               </div>
               <div>
                 <b>Decoding live cash signals…</b>
-                <small>Syncing receivables ledger, match evidence &amp; SHA-256 audit chain</small>
+                <small>Syncing receivables ledger, match evidence &amp; audit trail</small>
               </div>
             </div>
             <div className="signal-grid">

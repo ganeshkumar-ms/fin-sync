@@ -164,6 +164,7 @@ def post(conn, cid, user, role, idempotency_key=None, simulate_failure=False):
     cur = conn.execute("INSERT INTO ledger_entries(idempotency_key,payment_id,candidate_id,allocations,status,posted_at,posted_by)"
                        " VALUES(?,?,?,?,'POSTED',?,?)", (key, pay["payment_id"], cid, json.dumps(c["allocations"]), now(), user))
     conn.execute("UPDATE payments SET status='POSTED' WHERE payment_id=?", (pay["payment_id"],))
+    conn.execute("UPDATE candidates SET status='POSTED' WHERE candidate_id=?", (cid,))
     audit(conn, pay["payment_id"], "payment", "POSTED", user, "APPROVED", "POSTED",
           {"entry_id": cur.lastrowid, "idempotency_key": key, "allocations": c["allocations"], "ledger_confirmed": True}, f"ledger:{cur.lastrowid}")
     conn.commit()

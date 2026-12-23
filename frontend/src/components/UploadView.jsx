@@ -303,7 +303,7 @@ export default function UploadView({ compact = false, payments = [], roleValue, 
       {!compact && invoices.length > 0 && (
         <div className="ice-panel" style={{ marginTop: 16 }}>
           <div className="ice-panel-head">
-            <h4>Loaded Receivables Ledger ({invoices.length} invoices)</h4>
+            <h4>Loaded Receivables Ledger</h4>
             <span>
               {invoices.filter((i) => i.outstanding_amount > 0).length} open ·{' '}
               {invoices.filter((i) => i.status === 'SETTLED').length} settled

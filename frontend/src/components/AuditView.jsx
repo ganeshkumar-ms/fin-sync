@@ -65,8 +65,8 @@ export default function AuditView({ roleValue, onSelectPayment, notify }) {
               <i />
             </div>
             <div>
-              <b>Verifying SHA-256 audit chain…</b>
-              <small>Loading append-only ledger events and cryptographic hashes</small>
+              <b>Verifying audit trail…</b>
+              <small>Loading immutable ledger events and integrity checks</small>
             </div>
           </div>
           <div className="val-skel tall" />
@@ -84,13 +84,13 @@ export default function AuditView({ roleValue, onSelectPayment, notify }) {
         <div className="ice-panel">
           <div className="ice-panel-head">
             <h4>
-              SHA-256 Chain:{' '}
+              Audit Integrity:{' '}
               <span className={data.chain.valid ? 'pass-txt' : 'fail-txt'}>
                 {data.chain.valid ? 'VERIFIED' : 'BROKEN'}
               </span>
             </h4>
             <span>
-              Showing {visible.length} of {events.length} events · {data.chain.events} hashed
+              Showing {visible.length} of {events.length} events · {data.chain.events} verified
             </span>
           </div>
 
@@ -192,14 +192,14 @@ export default function AuditView({ roleValue, onSelectPayment, notify }) {
                 </>
               )}
 
-              <div className="sec-h">Event payload</div>
+              <div className="sec-h">Event details</div>
               <div className="quote-box" style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}>
                 {JSON.stringify(selectedEvent.detail || {}, null, 2)}
               </div>
 
               {selectedEvent.event_hash && (
                 <>
-                  <div className="sec-h">SHA-256 Hash</div>
+                  <div className="sec-h">Verification Signature</div>
                   <div className="quote-box" style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5, wordBreak: 'break-all' }}>
                     {selectedEvent.event_hash}
                   </div>

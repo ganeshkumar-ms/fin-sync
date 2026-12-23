@@ -66,7 +66,7 @@ def summary(conn=Depends(get_conn)):
         r["currency"]: r["s"]
         for r in conn.execute(
             "SELECT currency, COALESCE(SUM(amount),0) s FROM payments "
-            "WHERE status IN ('SUGGESTED','NEEDS_REVIEW') GROUP BY currency ORDER BY s DESC"
+            "WHERE status IN ('SUGGESTED','NEEDS_REVIEW','APPROVED') GROUP BY currency ORDER BY s DESC"
         )
     }
     posted_by_currency = {

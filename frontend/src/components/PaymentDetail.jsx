@@ -61,7 +61,7 @@ export default function PaymentDetail({ paymentId, roleValue, onChanged, notify 
   };
 
   const approvedCand = p.candidates.find((c) => c.status === 'APPROVED');
-  const postedCand = p.candidates.find((c) => c.status === 'POSTED');
+  const postedCand = p.candidates.find((c) => c.status === 'POSTED' || c.ledger?.status === 'POSTED');
 
   return (
     <div>

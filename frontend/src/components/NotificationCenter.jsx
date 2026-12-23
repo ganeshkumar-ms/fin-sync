@@ -128,9 +128,9 @@ export default function NotificationCenter({
         id: `audit-${health.audit_chain.events}-${health.audit_chain.valid}`,
         tone: health.audit_chain.valid ? 'ok' : 'danger',
         tag: health.audit_chain.valid ? 'AUDIT VERIFIED' : 'AUDIT ALERT',
-        title: `SHA-256 Chain · ${health.audit_chain.events} events`,
+        title: `Audit Trail · ${health.audit_chain.events} events`,
         sub: health.audit_chain.valid
-          ? 'All ledger events cryptographically verified'
+          ? 'All ledger events verified intact'
           : 'Chain integrity check requires inspection',
         cta: 'Audit ↗',
         run: () => onGoTab?.('audit'),
